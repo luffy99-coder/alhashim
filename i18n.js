@@ -38,6 +38,7 @@
       foot_about: "Atelier d'apprentissage du Quran et des métiers. Éducation islamique ouverte à tous, avec un métier en main.",
       foot_nav: "Navigation", foot_reg: "Inscription", foot_addr: "Quartier Gah, Djougou, Bénin",
       foot_rights: "Tous droits réservés.", foot_credit: "Site conçu par",
+      menu_wa: "WhatsApp", menu_call: "Appeler",
       meta_title: "AL HASHIM - Atelier d'apprentissage du Quran et des métiers à Djougou"
     },
 
@@ -76,6 +77,7 @@
       foot_about: "Quran and trades learning workshop. Islamic education open to all, with a trade in hand.",
       foot_nav: "Navigation", foot_reg: "Enrollment", foot_addr: "Gah district, Djougou, Benin",
       foot_rights: "All rights reserved.", foot_credit: "Website by",
+      menu_wa: "WhatsApp", menu_call: "Call us",
       meta_title: "AL HASHIM - Quran and Trades Learning Workshop in Djougou, Benin"
     },
 
@@ -114,6 +116,7 @@
       foot_about: "ورشة تعلم القرآن الكريم والحرف. تعليم إسلامي مفتوح للجميع مع حرفة في اليد.",
       foot_nav: "التنقل", foot_reg: "التسجيل", foot_addr: "حي غاه، جوغو، بنين",
       foot_rights: "جميع الحقوق محفوظة.", foot_credit: "تصميم الموقع:",
+      menu_wa: "واتساب", menu_call: "اتصل بنا",
       meta_title: "الهاشم - ورشة تعلم القرآن الكريم والحرف في جوغو، بنين"
     }
   };

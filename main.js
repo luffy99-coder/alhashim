@@ -48,6 +48,11 @@
     });
   }
 
+  /* Fermer le menu avec Echap */
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && burger && burger.classList.contains('open')) burger.click();
+  });
+
   /* Apparitions au scroll */
   var revealEls = document.querySelectorAll('.reveal');
   if ('IntersectionObserver' in window && !reduce) {
@@ -95,8 +100,12 @@
 
   /* Cartes metiers : retournement au toucher / clavier */
   document.querySelectorAll('.flip').forEach(function (card) {
-    function toggle() { card.classList.toggle('open'); }
-    if (touch) card.addEventListener('click', toggle);
+    function toggle() {
+      var willOpen = !card.classList.contains('open');
+      document.querySelectorAll('.flip.open').forEach(function (c) { c.classList.remove('open'); });
+      if (willOpen) card.classList.add('open');
+    }
+    card.addEventListener('click', function () { if (window.matchMedia('(hover: none)').matches) toggle(); });
     card.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
     });
