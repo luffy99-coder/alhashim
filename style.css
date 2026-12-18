@@ -535,3 +535,91 @@ h1, h2, h3 { font-family: var(--f-title); line-height: 1.15; font-weight: 700; }
   .values-grid { grid-template-columns: 1fr; }
   .pcard { padding: 32px 24px; }
 }
+
+/* ==========================================================
+   PAGE NOS FORMATIONS (formations.html)
+   ========================================================== */
+
+/* ---------- Filtres ---------- */
+.filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 50px; }
+.filters button {
+  padding: 10px 22px; border-radius: 999px; background: #fff; color: var(--night); font-weight: 500; font-size: .92rem;
+  border: 1.5px solid rgba(21, 83, 199, .2); transition: all .35s var(--ease);
+}
+.filters button:hover { border-color: var(--royal); transform: translateY(-2px); }
+.filters button.on {
+  background: linear-gradient(135deg, var(--royal), var(--night)); color: #fff; border-color: transparent;
+  box-shadow: 0 10px 26px rgba(21, 83, 199, .35);
+}
+
+/* ---------- Blocs metiers ---------- */
+.mblock {
+  display: grid; grid-template-columns: 330px 1fr; background: #fff; border-radius: var(--radius); overflow: hidden;
+  box-shadow: 0 14px 44px rgba(11, 31, 77, .1); margin-bottom: 34px; scroll-margin-top: 110px;
+}
+.mblock.alt { grid-template-columns: 1fr 330px; }
+.mblock.alt .mb-art { order: 2; }
+.mblock.hide { display: none; }
+
+.mb-art {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  padding: 44px 24px; background: linear-gradient(150deg, var(--night), var(--royal)); color: #fff; overflow: hidden;
+}
+.mb-art::before {
+  content: ""; position: absolute; width: 260px; height: 260px; border-radius: 50%; top: -90px; inset-inline-end: -90px;
+  background: radial-gradient(circle, rgba(46, 196, 198, .35), transparent 70%);
+}
+.mb-art .num {
+  position: absolute; top: 14px; inset-inline-start: 22px; font-family: var(--f-title); font-size: 3.2rem; font-weight: 700;
+  line-height: 1; color: rgba(243, 213, 138, .4);
+}
+.mb-art .big { position: relative; font-size: 5rem; line-height: 1; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .3)); transition: transform .6s var(--ease); }
+.mblock:hover .mb-art .big { transform: scale(1.12) rotate(-5deg); }
+.tag {
+  position: relative; display: inline-block; padding: 6px 16px; border-radius: 999px; text-align: center;
+  background: rgba(224, 176, 74, .18); border: 1px solid var(--gold); color: var(--gold-2); font-size: .78rem; font-weight: 600;
+}
+
+.mb-body { padding: 40px 42px; }
+.mb-body h3 { font-size: 2.1rem; color: var(--night); margin-bottom: 8px; }
+.mb-body > p { color: var(--muted); margin-bottom: 24px; }
+.mb-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.mb-box { background: var(--cream); border-radius: 16px; padding: 20px 22px; border-top: 3px solid var(--cyan); }
+.mb-box h4 {
+  font-family: var(--f-text); font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--royal);
+  margin-bottom: 12px; font-weight: 600;
+}
+html[lang="ar"] .mb-box h4 { letter-spacing: 0; }
+.mb-box li { position: relative; padding-inline-start: 22px; font-size: .92rem; margin-bottom: 7px; }
+.mb-box li::before { content: "✦"; position: absolute; inset-inline-start: 0; top: .2em; color: var(--gold); font-size: .75rem; }
+
+/* ---------- Parcours a 4 etapes ---------- */
+.timeline.four { grid-template-columns: repeat(4, 1fr); }
+.timeline.four::before { inset-inline: 12%; }
+
+/* ---------- Tarifs sur fond clair ---------- */
+.cnt { font-variant-numeric: tabular-nums; }
+.tranches.tr-light .tranche h3 { color: var(--night); }
+.tranches.tr-light .tranche p { color: var(--royal); }
+
+/* ---------- Responsive formations ---------- */
+@media (max-width: 1000px) {
+  .timeline.four { grid-template-columns: repeat(2, 1fr); }
+  .timeline.four::before { display: none; }
+  .mblock, .mblock.alt { grid-template-columns: 260px 1fr; }
+  .mblock.alt { grid-template-columns: 1fr 260px; }
+  .mb-body { padding: 32px 28px; }
+}
+@media (max-width: 860px) {
+  .mblock, .mblock.alt { grid-template-columns: 1fr; }
+  .mblock.alt .mb-art { order: 0; }
+  .mb-art { padding: 34px 20px; }
+  .mb-art .big { font-size: 4rem; }
+  .mb-cols { grid-template-columns: 1fr; }
+  .timeline.four { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .mb-body { padding: 26px 20px; }
+  .mb-body h3 { font-size: 1.7rem; }
+  .filters button { padding: 9px 16px; font-size: .85rem; }
+}
