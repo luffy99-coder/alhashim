@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr" data-title-key="nw_meta_title">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Actualités - AL HASHIM, les nouvelles du centre à Djougou</title>
+<meta name="description" content="Annonces, événements et vie du centre AL HASHIM à Djougou (Bénin) : retrouvez toutes les actualités.">
+<meta name="author" content="DineTech">
+<meta name="theme-color" content="#0B1F4D">
+<meta name="robots" content="index, follow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://www.alhashim.site/actualites.html">
+<link rel="icon" href="logo.jpg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AL HASHIM">
+<meta property="og:title" content="Actualités - AL HASHIM">
+<meta property="og:description" content="Les nouvelles du centre AL HASHIM, à Djougou, Bénin.">
+<meta property="og:image" content="https://www.alhashim.site/logo.jpg">
+<meta property="og:url" content="https://www.alhashim.site/actualites.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600&family=Cormorant+Garamond:wght@600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="preloader" id="preloader"><div class="loader-star"></div><div class="loader-text">AL HASHIM</div></div>
+<div class="cursor-glow" id="cursorGlow"></div>
+<div class="progress" id="progress"></div>
+
+<header class="site-header" id="header">
+  <div class="container nav">
+    <a href="index.html" class="brand" aria-label="AL HASHIM">
+      <img src="logo.jpg" alt="Logo AL HASHIM" class="brand-logo" width="52" height="52">
+      <span class="brand-name">AL HASHIM</span>
+    </a>
+    <nav class="nav-links" id="navLinks" aria-label="Menu principal">
+      <div class="menu-top"><img src="logo.jpg" alt="" width="70" height="70"><span>AL HASHIM</span></div>
+      <a href="index.html" data-i18n="nav_home">Accueil</a>
+      <a href="a-propos.html" data-i18n="nav_about">À propos</a>
+      <a href="formations.html" data-i18n="nav_formations">Nos formations</a>
+      <a href="vie-au-centre.html" data-i18n="nav_life">Vie au centre</a>
+      <a href="inscription.html" data-i18n="nav_register">Inscription</a>
+      <a href="actualites.html" class="active" data-i18n="nav_news">Actualités</a>
+      <a href="contact.html" data-i18n="nav_contact">Contact</a>
+      <div class="menu-extra">
+        <div class="lang-switch" role="group" aria-label="Langue">
+          <button type="button" data-lang="fr" class="on">FR</button>
+          <button type="button" data-lang="en">EN</button>
+          <button type="button" data-lang="ar">عربي</button>
+        </div>
+        <div class="menu-contact">
+          <a href="https://wa.me/22997593957" target="_blank" rel="noopener noreferrer" data-i18n="menu_wa">WhatsApp</a>
+          <a href="tel:+22997593957" data-i18n="menu_call">Appeler</a>
+        </div>
+      </div>
+    </nav>
+    <div class="nav-tools">
+      <div class="lang-switch" role="group" aria-label="Langue">
+        <button type="button" data-lang="fr" class="on">FR</button>
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="ar">عربي</button>
+      </div>
+      <button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span></button>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="page-hero">
+  <span class="orb a"></span><span class="orb b"></span>
+  <div class="container">
+    <div class="crumbs"><a href="index.html" data-i18n="nav_home">Accueil</a><span>✦</span><span data-i18n="nav_news">Actualités</span></div>
+    <h1 data-i18n="nw_hero_t">Les nouvelles du centre</h1>
+    <p data-i18n="nw_hero_p">Annonces, événements et moments de vie à AL HASHIM.</p>
+  </div>
+</section>
+<section class="section" style="padding-top:70px">
+  <div class="container">
+    <div class="filters reveal" id="newsFilters" role="group" aria-label="Filtres"><button type="button" data-f="all" class="on" data-i18n="nw_all">Toutes</button><button type="button" data-f="annonces" data-i18n="nw_c_annonces">Annonces</button><button type="button" data-f="evenements" data-i18n="nw_c_evenements">Événements</button><button type="button" data-f="vie" data-i18n="nw_c_vie">Vie du centre</button></div>
+    <p class="news-state" id="newsState" data-i18n="nw_loading" aria-live="polite">Chargement des actualités...</p>
+    <div id="newsFeat"></div>
+    <div class="news-grid" id="newsGrid"></div>
+  </div>
+</section>
+<div class="nmodal" id="newsModal" role="dialog" aria-modal="true" hidden>
+  <div class="nm-box">
+    <button type="button" class="nm-close" id="nmClose" aria-label="Fermer" data-i18n="nw_close">Fermer</button>
+    <div id="nmBody"></div>
+  </div>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="brand"><img src="logo.jpg" alt="Logo AL HASHIM" class="brand-logo" width="52" height="52" loading="lazy"><span class="brand-name">AL HASHIM</span></a>
+        <p data-i18n="foot_about">Atelier d'apprentissage du Quran et des métiers. Éducation islamique ouverte à tous, avec un métier en main.</p>
+      </div>
+      <div>
+        <h4 data-i18n="foot_nav">Navigation</h4>
+        <ul>
+          <li><a href="a-propos.html" data-i18n="nav_about">À propos</a></li>
+          <li><a href="formations.html" data-i18n="nav_formations">Nos formations</a></li>
+          <li><a href="vie-au-centre.html" data-i18n="nav_life">Vie au centre</a></li>
+          <li><a href="actualites.html" data-i18n="nav_news">Actualités</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-i18n="foot_reg">Inscription</h4>
+        <ul>
+          <li><a href="inscription.html" data-i18n="nav_register">Inscription</a></li>
+          <li><a href="contact.html" data-i18n="nav_contact">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-i18n="nav_contact">Contact</h4>
+        <ul>
+          <li>📍 <span data-i18n="foot_addr">Quartier Gah, Djougou, Bénin</span></li>
+          <li>📞 <a href="tel:+22997593957">+229 97 59 39 57</a></li>
+          <li>📞 <a href="tel:+22964500465">+229 64 50 04 65</a></li>
+          <li>✉️ <a href="mailto:centrealhashim2022@gmail.com">centrealhashim2022@gmail.com</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span id="year">2026</span> AL HASHIM. <span data-i18n="foot_rights">Tous droits réservés.</span></span>
+      <span><span data-i18n="foot_credit">Site conçu par</span> <a href="https://wa.me/2290191175358" target="_blank" rel="noopener noreferrer">DineTech</a></span>
+    </div>
+  </div>
+</footer>
+
+<a class="wa-float" href="https://wa.me/22997593957" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">💬</a>
+
+<script src="i18n.js"></script>
+<script src="actualites.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
