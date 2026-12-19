@@ -1,4 +1,8 @@
 {
+  "framework": null,
+  "buildCommand": "node build-galerie.js",
+  "installCommand": "echo no-install",
+  "outputDirectory": ".",
   "headers": [
     {
       "source": "/(.*)",

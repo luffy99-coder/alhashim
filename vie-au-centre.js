@@ -111,12 +111,18 @@ ALH.i18n.extend({
   var grid = document.getElementById('galGrid'), more = document.getElementById('galMore');
   var lb = document.getElementById('lb');
   var data = window.ALH_GALERIE;
-  if (!grid || !lb || !data || !data.count) return;
+  if (!grid || !lb || !data) return;
+  var files = data.files || (function () {
+    var a = [], i;
+    for (i = 1; i <= (data.count || 0); i++) a.push('g' + ('00' + i).slice(-3) + '.webp');
+    return a;
+  })();
+  if (!files.length) return;
 
-  var N = data.count, PAGE = 24, shown = 0, cur = 0, lastFocus = null, startX = null;
+  var N = files.length, PAGE = 24, shown = 0, cur = 0, lastFocus = null, startX = null;
   var img = document.getElementById('lbImg'), cap = document.getElementById('lbC');
   function t(k) { return ALH.i18n.t(k); }
-  function src(i) { return data.dir + 'g' + ('00' + (i + 1)).slice(-3) + '.webp'; }
+  function src(i) { return data.dir + encodeURIComponent(files[i]); }
 
   function moreLabel() {
     more.textContent = t('vc_gal_more') + ' (' + (N - shown) + ')';

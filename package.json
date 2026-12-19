@@ -1,0 +1,12 @@
+{
+  "name": "alhashim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Site AL HASHIM - Atelier d'apprentissage du Quran et des metiers, Djougou",
+  "scripts": {
+    "build": "node build-galerie.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
