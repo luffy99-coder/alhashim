@@ -2,7 +2,7 @@
 
    URL de l'application Web Google Apps Script (finit par /exec), la même que pour inscription.js et contact.js.
    Tant qu'elle n'est pas renseignée, la page tourne en MODE DEMO (données fictives, mot de passe : demo). */
-var ALH_ADMIN_ENDPOINT = "COLLER_ICI_URL_APPS_SCRIPT";
+var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5uRpZ01DM87MVAgAXaRM9T92Gc_2X5qoTMHIpTCpMuBTEhrRMT0lM-KA/exec";
 
 (function () {
   'use strict';

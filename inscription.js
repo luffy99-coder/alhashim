@@ -2,7 +2,7 @@
 
 /* URL de l'application Web Google Apps Script (finit par /exec).
    Tant qu'elle n'est pas renseignée, le formulaire se termine par un message WhatsApp pré-rempli. */
-var ALH_ENDPOINT = "COLLER_ICI_URL_APPS_SCRIPT";
+var ALH_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5uRpZ01DM87MVAgAXaRM9T92Gc_2X5qoTMHIpTCpMuBTEhrRMT0lM-KA/exec";
 var ALH_WHATSAPP = "22997593957";
 
 ALH.i18n.extend({

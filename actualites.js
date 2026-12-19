@@ -13,7 +13,7 @@
    MODE ALTERNATIF : Fichier > Partager > Publier sur le web > feuille "Actualites" > CSV,
    puis coller le lien dans ALH_NEWS_CSV.
    Tant que les deux sont vides, la page affiche 3 actualités d'EXEMPLE. */
-var ALH_NEWS_URL = "";
+var ALH_NEWS_URL = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5uRpZ01DM87MVAgAXaRM9T92Gc_2X5qoTMHIpTCpMuBTEhrRMT0lM-KA/exec";
 var ALH_NEWS_CSV = "";
 
 ALH.i18n.extend({
