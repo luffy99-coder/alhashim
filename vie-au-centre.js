@@ -100,6 +100,10 @@ ALH.i18n.extend({
 
 
 /* ---------- Galerie photos ---------- */
+
+/* URL du script Google : permet d'afficher aussi les photos ajoutées depuis la page admin */
+var ALH_GALLERY_URL = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5uRpZ01DM87MVAgAXaRM9T92Gc_2X5qoTMHIpTCpMuBTEhrRMT0lM-KA/exec";
+
 ALH.i18n.extend({
   "fr": { "vc_gal_p": "Les moments de vie au centre.", "vc_gal_more": "Voir plus de photos", "vc_lb_photo": "Photo du centre AL HASHIM", "vc_lb_close": "Fermer", "vc_lb_prev": "Photo précédente", "vc_lb_next": "Photo suivante" },
   "en": { "vc_gal_p": "Everyday moments at the center.", "vc_gal_more": "See more photos", "vc_lb_photo": "AL HASHIM center photo", "vc_lb_close": "Close", "vc_lb_prev": "Previous photo", "vc_lb_next": "Next photo" },
@@ -110,43 +114,46 @@ ALH.i18n.extend({
   'use strict';
   var grid = document.getElementById('galGrid'), more = document.getElementById('galMore');
   var lb = document.getElementById('lb');
-  var data = window.ALH_GALERIE;
-  if (!grid || !lb || !data) return;
+  if (!grid || !lb) return;
+
+  var data = window.ALH_GALERIE || {};
   var files = data.files || (function () {
     var a = [], i;
     for (i = 1; i <= (data.count || 0); i++) a.push('g' + ('00' + i).slice(-3) + '.webp');
     return a;
   })();
-  if (!files.length) return;
-
-  var N = files.length, PAGE = 24, shown = 0, cur = 0, lastFocus = null, startX = null;
+  var base = files.map(function (f) { var s = (data.dir || 'galerie/') + encodeURIComponent(f); return { t: s, f: s }; });
+  var items = base.slice();
+  var PAGE = 24, shown = 0, cur = 0, lastFocus = null, startX = null;
   var img = document.getElementById('lbImg'), cap = document.getElementById('lbC');
   function t(k) { return ALH.i18n.t(k); }
-  function src(i) { return data.dir + encodeURIComponent(files[i]); }
 
   function moreLabel() {
-    more.textContent = t('vc_gal_more') + ' (' + (N - shown) + ')';
-    more.hidden = shown >= N;
+    more.textContent = t('vc_gal_more') + ' (' + (items.length - shown) + ')';
+    more.hidden = shown >= items.length;
   }
   function addPage() {
-    var end = Math.min(N, shown + PAGE), i, b, im;
+    var end = Math.min(items.length, shown + PAGE), i, b, im;
     for (i = shown; i < end; i++) {
       b = document.createElement('button'); b.type = 'button'; b.className = 'pitem';
       b.style.animationDelay = ((i - shown) % 6) * 0.05 + 's';
-      im = document.createElement('img'); im.src = src(i); im.alt = t('vc_lb_photo') + ' ' + (i + 1); im.loading = 'lazy'; im.decoding = 'async';
+      im = document.createElement('img'); im.src = items[i].t; im.alt = t('vc_lb_photo') + ' ' + (i + 1); im.loading = 'lazy'; im.decoding = 'async';
+      im.referrerPolicy = 'no-referrer';
       b.appendChild(im);
       (function (k) { b.addEventListener('click', function () { openLb(k); }); })(i);
       grid.appendChild(b);
     }
     shown = end; moreLabel();
   }
+  function reset() { grid.textContent = ''; shown = 0; if (items.length) addPage(); else more.hidden = true; }
   more.addEventListener('click', addPage);
 
   function show(i) {
-    cur = (i + N) % N;
-    img.src = src(cur); img.alt = t('vc_lb_photo') + ' ' + (cur + 1);
-    cap.textContent = (cur + 1) + ' / ' + N;
-    (new Image()).src = src((cur + 1) % N);
+    var n = items.length;
+    cur = (i + n) % n;
+    img.src = items[cur].f; img.alt = t('vc_lb_photo') + ' ' + (cur + 1);
+    cap.textContent = (cur + 1) + ' / ' + n;
+    (new Image()).src = items[(cur + 1) % n].f;
   }
   function openLb(i) {
     lastFocus = document.activeElement;
@@ -181,5 +188,21 @@ ALH.i18n.extend({
   }, { passive: true });
   document.addEventListener('langchange', function () { labels(); moreLabel(); });
 
-  labels(); addPage();
+  labels(); reset();
+
+  /* Photos ajoutées depuis l'admin (Google Drive) : affichées en premier */
+  if (/^https:\/\//.test(ALH_GALLERY_URL)) {
+    fetch(ALH_GALLERY_URL + '?action=gallery', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok || !j.items || !j.items.length) return;
+        var extra = j.items.filter(function (p) { return /^[\w-]+$/.test(p.fileId); }).map(function (p) {
+          var id = encodeURIComponent(p.fileId);
+          return { t: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w600', f: 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1600' };
+        });
+        if (!extra.length) return;
+        items = extra.concat(base);
+        reset();
+      }).catch(function () {});
+  }
 })();

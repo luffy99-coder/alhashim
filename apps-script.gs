@@ -19,11 +19,13 @@
       exécuter la fonction "setAdminPassword", puis EFFACER le mot de passe
       de NEW_ADMIN_PASSWORD et enregistrer. Le mot de passe n'est jamais
       stocké en clair, seulement son empreinte.
-   7. Si tu modifies ce script plus tard : Déployer > Gérer les
+   7. GALERIE : la fonction "setup" crée le dossier Drive "Galerie AL HASHIM"
+      et demande l'autorisation Drive. Relancer "setup" après chaque mise à jour du script.
+   8. Si tu modifies ce script plus tard : Déployer > Gérer les
       déploiements > modifier > Nouvelle version.
    ========================================================== */
 
-var CENTER_EMAIL = 'centrealhashim2022@gmail.com';
+var CENTER_EMAIL = 'dinetechnet@gmail.com';   /* TESTS : à remplacer par l'email du centre au passage en production */
 var SHEET_NAME = 'Inscriptions';
 var HEADERS = [
   'Date', 'Type', 'Nom élève', 'Prénom élève', 'Date de naissance', 'Sexe', 'Métier',
@@ -48,6 +50,10 @@ var NEW_ADMIN_PASSWORD = '';           /* à remplir UNE fois, puis à effacer *
 
 var CONTACT_SHEET = 'Contacts';
 var CONTACT_HEADERS = ['Date', 'Nom', 'Téléphone ou email', 'Sujet', 'Message', 'Langue', 'Statut'];
+var GAL_SHEET = 'Galerie';
+var GAL_HEADERS = ['id', 'date', 'fileId', 'nom'];
+var GAL_FOLDER = 'Galerie AL HASHIM';
+
 var SUJETS = { inscription: 'Inscription', formations: 'Formations', visite: 'Visite du centre', autre: 'Autre' };
 
 /* A lancer une seule fois pour préparer le Sheet */
@@ -72,6 +78,14 @@ function setup() {
     sn.setFrozenRows(1);
   }
   sn.getRange('B:B').setNumberFormat('@');
+  var sg = ss.getSheetByName(GAL_SHEET) || ss.insertSheet(GAL_SHEET);
+  if (sg.getLastRow() === 0) {
+    sg.appendRow(GAL_HEADERS);
+    sg.getRange(1, 1, 1, GAL_HEADERS.length).setFontWeight('bold').setBackground('#0B1F4D').setFontColor('#ffffff');
+    sg.setFrozenRows(1);
+  }
+  sg.getRange('B:B').setNumberFormat('@');
+  galFolder_();   /* crée le dossier Drive et déclenche l'autorisation Drive */
 }
 
 function doGet(e) {
@@ -83,6 +97,11 @@ function doGet(e) {
                  contenu: n.contenu, image: n.image, une: n.une ? 'oui' : '' };
       });
       return json_({ ok: true, items: items });
+    } catch (err) { return json_({ ok: false, error: 'server' }); }
+  }
+  if (a === 'gallery') {
+    try {
+      return json_({ ok: true, items: readGal_().map(function (p) { return { id: p.id, fileId: p.fileId }; }) });
     } catch (err) { return json_({ ok: false, error: 'server' }); }
   }
   return json_({ ok: true, service: 'AL HASHIM' });
@@ -238,6 +257,13 @@ function handleAdmin_(d) {
     }
     return json_({ ok: false, error: 'notfound' });
   }
+  if (action === 'inscr_list') return json_({ ok: true, items: listInscr_() });
+  if (action === 'msg_list') return json_({ ok: true, items: listMsgs_() });
+  if (action === 'inscr_status') return json_(setStatus_(SHEET_NAME, 14, d));
+  if (action === 'msg_status') return json_(setStatus_(CONTACT_SHEET, 7, d));
+  if (action === 'gal_list') return json_({ ok: true, items: readGal_() });
+  if (action === 'gal_add') return json_(galAdd_(d));
+  if (action === 'gal_delete') return json_(galDelete_(d));
   return json_({ ok: false, error: 'unknown' });
 }
 
@@ -349,6 +375,95 @@ function saveNews_(it) {
     }
   }
   return { ok: true, id: n.id };
+}
+
+/* ==========================================================
+   ADMIN - inscriptions, messages et galerie
+   ========================================================== */
+function fmtDT_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  return plain_(String(v == null ? '' : v));
+}
+function listInscr_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  if (!sh) return [];
+  var vals = sh.getDataRange().getValues(), out = [];
+  for (var i = vals.length - 1; i >= 1; i--) {
+    var r = vals[i];
+    out.push({
+      row: i + 1, date: fmtDT_(r[0]), type: cell_(r[1]), nom: cell_(r[2]), prenom: cell_(r[3]), naissance: cell_(r[4]),
+      sexe: cell_(r[5]), metier: cell_(r[6]), parent: cell_(r[7]), tel: cell_(r[8]), wa: cell_(r[9]), email: cell_(r[10]),
+      message: cell_(r[11]), lang: cell_(r[12]), statut: cell_(r[13]) || 'Nouveau'
+    });
+  }
+  return out;
+}
+function listMsgs_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONTACT_SHEET);
+  if (!sh) return [];
+  var vals = sh.getDataRange().getValues(), out = [];
+  for (var i = vals.length - 1; i >= 1; i--) {
+    var r = vals[i];
+    out.push({
+      row: i + 1, date: fmtDT_(r[0]), nom: cell_(r[1]), contact: cell_(r[2]), sujet: cell_(r[3]),
+      message: cell_(r[4]), lang: cell_(r[5]), statut: cell_(r[6]) || 'Nouveau'
+    });
+  }
+  return out;
+}
+function setStatus_(sheetName, col, d) {
+  var statut = d.statut === 'Traité' ? 'Traité' : (d.statut === 'Nouveau' ? 'Nouveau' : '');
+  var row = parseInt(d.row, 10);
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (!statut || !sh || !(row >= 2) || row > sh.getLastRow()) return { ok: false, error: 'bad' };
+  sh.getRange(row, col).setValue(statut);
+  return { ok: true };
+}
+
+function galSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(GAL_SHEET);
+  if (!sh) { setup(); sh = ss.getSheetByName(GAL_SHEET); }
+  return sh;
+}
+function galFolder_() {
+  var it = DriveApp.getFoldersByName(GAL_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(GAL_FOLDER);
+}
+function readGal_() {
+  var vals = galSheet_().getDataRange().getValues(), out = [];
+  for (var i = vals.length - 1; i >= 1; i--) {
+    var r = vals[i];
+    if (!r[0] || !/^[\w-]+$/.test(String(r[2]))) continue;
+    out.push({ id: cell_(r[0]), date: fmtDT_(r[1]), fileId: String(r[2]), nom: cell_(r[3]) });
+  }
+  return out;
+}
+function galAdd_(d) {
+  var data = String(d.data || '');
+  if (!data || data.length > 4000000) return { ok: false, error: 'size' };
+  var bytes;
+  try { bytes = Utilities.base64Decode(data); } catch (e) { return { ok: false, error: 'format' }; }
+  if (bytes.length < 4 || (bytes[0] & 255) !== 255 || (bytes[1] & 255) !== 216 || (bytes[2] & 255) !== 255) return { ok: false, error: 'format' };
+  var sh = galSheet_();
+  if (sh.getLastRow() > 600) return { ok: false, error: 'full' };
+  var id = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
+  var file = galFolder_().createFile(Utilities.newBlob(bytes, 'image/jpeg', id + '.jpg'));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  sh.appendRow([id, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss'), file.getId(), clean_(d.name, 80)]);
+  return { ok: true, id: id };
+}
+function galDelete_(d) {
+  var id = clean_(d.id, 40), sh = galSheet_();
+  var vals = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 3).getValues();
+  for (var i = 1; i < vals.length; i++) {
+    if (String(vals[i][0]) === id) {
+      try { DriveApp.getFileById(String(vals[i][2])).setTrashed(true); } catch (e) {}
+      sh.deleteRow(i + 1);
+      return { ok: true };
+    }
+  }
+  return { ok: false, error: 'notfound' };
 }
 
 /* Nettoie un texte : coupe la longueur et neutralise les formules Sheets (= + - @) */

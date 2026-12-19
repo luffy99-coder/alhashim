@@ -59,6 +59,7 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
           return resolve({ ok: true, id: it.id });
         }
         if (action === 'news_delete') { demoItems = demoItems.filter(function (x) { return x.id !== d.id; }); return resolve({ ok: true }); }
+        if (demoMore(action, d, resolve)) return;
         resolve({ ok: false, error: 'unknown' });
       }, 250);
     });
@@ -109,7 +110,9 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   }
   function enter() {
     show('panel');
-    backToList();
+    showTab('news');
+    loadRecs('ins', true);
+    loadRecs('msg', true);
   }
 
   loginForm.addEventListener('submit', function (e) {
@@ -276,6 +279,212 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
       formErr.textContent = (err && err.message && err.message.length > 5 && err.message !== 'http') ? err.message : 'Enregistrement impossible. Vérifie ta connexion et réessaie.';
       formErr.classList.add('show');
     }).then(function () { saveBtn.disabled = false; saveBtn.textContent = 'Enregistrer'; });
+  });
+
+  /* ---------- Donnees de demonstration (inscriptions, messages, galerie) ---------- */
+  var demoIns = [
+    { row: 3, date: '2026-12-18 14:20', type: 'Nouvelle inscription', nom: 'DEMO', prenom: 'Aminata', naissance: '2014-05-12', sexe: 'Fille', metier: 'Couture', parent: 'Parent Démo', tel: '97 00 00 01', wa: '97 00 00 01', email: 'parent@exemple.com', message: 'Peut-on visiter le centre ?', lang: 'fr', statut: 'Nouveau' },
+    { row: 2, date: '2026-12-17 09:05', type: 'Réinscription', nom: 'EXEMPLE', prenom: 'Ibrahim', naissance: '2012-09-03', sexe: 'Garçon', metier: 'Électricité et solaire', parent: 'Autre Parent', tel: '96 00 00 02', wa: '', email: '', message: '', lang: 'fr', statut: 'Traité' }
+  ];
+  var demoMsg = [
+    { row: 3, date: '2026-12-18 16:40', nom: 'Visiteur Démo', contact: 'visiteur@exemple.com', sujet: 'Formations', message: 'Quels sont les horaires des cours ?', lang: 'fr', statut: 'Nouveau' },
+    { row: 2, date: '2026-12-16 11:10', nom: 'Autre Démo', contact: '95 00 00 03', sujet: 'Visite du centre', message: 'Je voudrais passer samedi.', lang: 'fr', statut: 'Traité' }
+  ];
+  var demoGal = [];
+  function demoMore(action, d, resolve) {
+    function setSt(list) { for (var i = 0; i < list.length; i++) if (list[i].row === d.row) list[i].statut = d.statut; resolve({ ok: true }); }
+    if (action === 'inscr_list') { resolve({ ok: true, items: JSON.parse(JSON.stringify(demoIns)) }); return true; }
+    if (action === 'msg_list') { resolve({ ok: true, items: JSON.parse(JSON.stringify(demoMsg)) }); return true; }
+    if (action === 'inscr_status') { setSt(demoIns); return true; }
+    if (action === 'msg_status') { setSt(demoMsg); return true; }
+    if (action === 'gal_list') { resolve({ ok: true, items: demoGal.slice() }); return true; }
+    if (action === 'gal_add') { demoGal.unshift({ id: 'g' + Date.now() + Math.random(), date: today(), fileId: '', nom: d.name, dataUrl: 'data:image/jpeg;base64,' + d.data }); resolve({ ok: true }); return true; }
+    if (action === 'gal_delete') { demoGal = demoGal.filter(function (x) { return x.id !== d.id; }); resolve({ ok: true }); return true; }
+    return false;
+  }
+
+  /* ---------- Onglets ---------- */
+  var tabBtns = document.querySelectorAll('.ad-tabs button');
+  var VIEWS = { news: 'adListView', gal: 'adGalView', ins: 'adInsView', msg: 'adMsgView' };
+  function showTab(name) {
+    tabBtns.forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === name); });
+    Object.keys(VIEWS).forEach(function (k) { $(VIEWS[k]).hidden = k !== name; });
+    editView.hidden = true;
+    window.scrollTo(0, 0);
+    if (name === 'news') loadList();
+    else if (name === 'gal') loadGal();
+    else loadRecs(name);
+  }
+  tabBtns.forEach(function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); }); });
+
+  /* ---------- Inscriptions et messages ---------- */
+  var REC = {
+    ins: { list: 'inscr_list', status: 'inscr_status', box: 'adInsList', state: 'adInsState', fil: 'adInsFilters', n: 'adNIns', items: [], f: 'all' },
+    msg: { list: 'msg_list', status: 'msg_status', box: 'adMsgList', state: 'adMsgState', fil: 'adMsgFilters', n: 'adNMsg', items: [], f: 'all' }
+  };
+  function digits(s) { return String(s || '').replace(/[^\d+]/g, ''); }
+  function waNum(s) {
+    var d = digits(s);
+    if (d.indexOf('+') === 0) return d.slice(1);
+    if (d.indexOf('00') === 0) return d.slice(2);
+    return d.length <= 10 ? '229' + d : d;
+  }
+  function isMail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '')); }
+  function isPhone(s) { return /^\+?[\d\s().-]{8,20}$/.test(String(s || '')); }
+  function link(txt, href, cls) {
+    var a = el('a', 'ad-btn' + (cls ? ' ' + cls : ''), txt);
+    a.href = href;
+    if (/^https:/.test(href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    return a;
+  }
+  function kv(box, label, value) {
+    if (!value) return;
+    var r = el('div', 'ad-kv'); r.appendChild(el('b', null, label)); r.appendChild(el('span', null, value)); box.appendChild(r);
+  }
+  function contactLinks(box, tel, wa, mail) {
+    if (isPhone(tel)) box.appendChild(link('Appeler', 'tel:' + digits(tel)));
+    var w = isPhone(wa) ? wa : (isPhone(tel) ? tel : '');
+    if (w) box.appendChild(link('WhatsApp', 'https://wa.me/' + waNum(w)));
+    if (isMail(mail)) box.appendChild(link('Email', 'mailto:' + mail));
+  }
+  function recCard(kind, it) {
+    var R = REC[kind], done = it.statut === 'Traité';
+    var c = el('article', 'ad-rec' + (done ? ' done' : ''));
+    var head = el('div', 'ad-rec-h');
+    head.appendChild(el('h3', null, kind === 'ins' ? it.nom + ' ' + it.prenom : it.nom));
+    head.appendChild(badge(done ? 'Traité' : 'Nouveau', done ? 'ok' : 'gold'));
+    c.appendChild(head);
+    var body = el('div', 'ad-kvs');
+    if (kind === 'ins') {
+      kv(body, 'Type', it.type); kv(body, 'Métier', it.metier);
+      kv(body, 'Naissance', (it.naissance ? fmtDate(it.naissance) : '') + (it.sexe ? ' (' + it.sexe + ')' : ''));
+      kv(body, 'Parent', it.parent); kv(body, 'Téléphone', it.tel); kv(body, 'WhatsApp', it.wa); kv(body, 'Email', it.email);
+    } else {
+      kv(body, 'Contact', it.contact); kv(body, 'Sujet', it.sujet);
+    }
+    kv(body, 'Message', it.message);
+    c.appendChild(body);
+    c.appendChild(el('div', 'ad-meta', 'Reçu le ' + it.date));
+    var act = el('div', 'ad-actions left');
+    var next = done ? 'Nouveau' : 'Traité';
+    var bs = el('button', 'ad-btn', done ? 'Remettre en nouveau' : 'Marquer comme traité'); bs.type = 'button';
+    bs.addEventListener('click', function () {
+      bs.disabled = true;
+      api(R.status, { row: it.row, statut: next }).then(function (j) {
+        if (!j.ok) throw new Error('st');
+        it.statut = next; renderRecs(kind); setN(kind);
+      }).catch(function (e) { if (!e || e.message !== 'auth') { say('Action impossible. Réessaie.', true); bs.disabled = false; } });
+    });
+    act.appendChild(bs);
+    if (kind === 'ins') contactLinks(act, it.tel, it.wa, it.email);
+    else if (isMail(it.contact)) contactLinks(act, '', '', it.contact);
+    else contactLinks(act, it.contact, '', '');
+    c.appendChild(act);
+    return c;
+  }
+  function setN(kind) {
+    var R = REC[kind], n = R.items.filter(function (x) { return x.statut !== 'Traité'; }).length, b = $(R.n);
+    b.textContent = n; b.hidden = n === 0;
+  }
+  function renderRecs(kind) {
+    var R = REC[kind], box = $(R.box), st = $(R.state);
+    box.textContent = '';
+    var list = R.items.filter(function (x) { return R.f === 'all' || (x.statut || 'Nouveau') === R.f; });
+    st.hidden = list.length > 0;
+    if (!list.length) st.textContent = R.items.length ? 'Aucun élément dans ce filtre.' : (kind === 'ins' ? 'Aucune inscription reçue pour le moment.' : 'Aucun message reçu pour le moment.');
+    list.forEach(function (it) { box.appendChild(recCard(kind, it)); });
+  }
+  function loadRecs(kind, silent) {
+    var R = REC[kind];
+    if (!silent) { $(R.state).hidden = false; $(R.state).textContent = 'Chargement...'; $(R.box).textContent = ''; }
+    return api(R.list).then(function (j) {
+      if (!j.ok) throw new Error('list');
+      R.items = j.items || []; setN(kind);
+      if (!silent) renderRecs(kind);
+    }).catch(function (e) {
+      if (!silent && !(e && e.message === 'auth')) { $(R.state).hidden = false; $(R.state).textContent = 'Impossible de charger. Réessaie.'; }
+    });
+  }
+  Object.keys(REC).forEach(function (kind) {
+    var R = REC[kind];
+    $(R.fil).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      R.f = b.getAttribute('data-f');
+      $(R.fil).querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      renderRecs(kind);
+    });
+  });
+
+  /* ---------- Galerie ---------- */
+  var galGrid = $('adGalGrid'), galState = $('adGalState'), galProg = $('adGalProg'), fileInput = $('adFile');
+  function galSrc(it, w) {
+    return it.dataUrl || ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(it.fileId) + '&sz=w' + w);
+  }
+  function renderGal(list) {
+    galGrid.textContent = '';
+    galState.hidden = list.length > 0;
+    if (!list.length) galState.textContent = 'Aucune photo ajoutée pour le moment. Les photos déjà présentes sur le site restent affichées.';
+    list.forEach(function (it) {
+      var box = el('div', 'ad-gitem');
+      var im = document.createElement('img');
+      im.src = galSrc(it, 400); im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer';
+      box.appendChild(im);
+      var d = el('button', 'ad-gdel', 'Supprimer'); d.type = 'button';
+      d.addEventListener('click', function () {
+        if (!window.confirm('Supprimer cette photo du site ?')) return;
+        d.disabled = true;
+        api('gal_delete', { id: it.id }).then(function (j) {
+          if (!j.ok) throw new Error('del');
+          say('Photo supprimée.'); loadGal();
+        }).catch(function (e) { if (!e || e.message !== 'auth') { say('Suppression impossible.', true); d.disabled = false; } });
+      });
+      box.appendChild(d);
+      galGrid.appendChild(box);
+    });
+  }
+  function loadGal() {
+    galState.hidden = false; galState.textContent = 'Chargement...';
+    return api('gal_list').then(function (j) {
+      if (!j.ok) throw new Error('gal');
+      renderGal(j.items || []);
+    }).catch(function (e) {
+      if (!(e && e.message === 'auth')) { galState.hidden = false; galState.textContent = 'Impossible de charger la galerie. Réessaie.'; }
+    });
+  }
+  function resizeToJpeg(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        URL.revokeObjectURL(url);
+        var s = Math.min(1, 1600 / Math.max(im.width, im.height));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.82).split(',')[1]);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('img')); };
+      im.src = url;
+    });
+  }
+  fileInput.addEventListener('change', function () {
+    var files = Array.prototype.slice.call(fileInput.files || [], 0, 30);
+    fileInput.value = '';
+    if (!files.length) return;
+    var ok = 0, ko = 0, i = 0;
+    galProg.hidden = false;
+    (function next() {
+      if (i >= files.length) {
+        galProg.hidden = true;
+        say(ok + ' photo(s) ajoutée(s)' + (ko ? ', ' + ko + ' échec(s)' : '') + '.', ok === 0);
+        loadGal(); return;
+      }
+      var f = files[i++];
+      galProg.textContent = 'Envoi de la photo ' + i + ' sur ' + files.length + '...';
+      if (!/^image\//.test(f.type) || f.size > 30 * 1024 * 1024) { ko++; return next(); }
+      resizeToJpeg(f).then(function (b64) { return api('gal_add', { name: f.name, data: b64 }); })
+        .then(function (j) { if (j && j.ok) ok++; else ko++; next(); })
+        .catch(function (e) { if (e && e.message === 'auth') { galProg.hidden = true; return; } ko++; next(); });
+    })();
   });
 
   /* ---------- Demarrage ---------- */

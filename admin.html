@@ -40,9 +40,10 @@
   <!-- Tableau de bord -->
   <section id="adPanel" hidden>
     <nav class="ad-tabs" aria-label="Sections">
-      <button type="button" class="on">Actualités</button>
-      <button type="button" disabled title="Bientôt">Galerie <small>bientôt</small></button>
-      <button type="button" disabled title="Bientôt">Inscriptions <small>bientôt</small></button>
+      <button type="button" class="on" data-tab="news">Actualités</button>
+      <button type="button" data-tab="gal">Galerie</button>
+      <button type="button" data-tab="ins">Inscriptions <span class="ad-n" id="adNIns" hidden></span></button>
+      <button type="button" data-tab="msg">Messages <span class="ad-n" id="adNMsg" hidden></span></button>
     </nav>
 
     <div id="adListView">
@@ -79,6 +80,29 @@
           <button type="button" class="ad-btn" id="adCancel2">Annuler</button>
         </div>
       </form>
+    </div>
+    <div id="adGalView" hidden>
+      <div class="ad-bar">
+        <h2>Galerie</h2>
+        <label class="btn btn-royal ad-up" for="adFile">+ Ajouter des photos</label>
+        <input type="file" id="adFile" accept="image/*" multiple hidden>
+      </div>
+      <p class="ad-muted">Les nouvelles photos s'affichent en premier sur la page "Vie au centre". Elles sont réduites automatiquement avant l'envoi.</p>
+      <p class="ad-prog" id="adGalProg" hidden></p>
+      <p class="ad-muted" id="adGalState">Chargement...</p>
+      <div class="ad-galgrid" id="adGalGrid"></div>
+    </div>
+    <div id="adInsView" hidden>
+      <div class="ad-bar"><h2>Inscriptions</h2></div>
+      <div class="ad-fil" id="adInsFilters"><button type="button" class="on" data-f="all">Tous</button><button type="button" data-f="Nouveau">Nouveaux</button><button type="button" data-f="Traité">Traités</button></div>
+      <p class="ad-muted" id="adInsState">Chargement...</p>
+      <div class="ad-list" id="adInsList"></div>
+    </div>
+    <div id="adMsgView" hidden>
+      <div class="ad-bar"><h2>Messages</h2></div>
+      <div class="ad-fil" id="adMsgFilters"><button type="button" class="on" data-f="all">Tous</button><button type="button" data-f="Nouveau">Nouveaux</button><button type="button" data-f="Traité">Traités</button></div>
+      <p class="ad-muted" id="adMsgState">Chargement...</p>
+      <div class="ad-list" id="adMsgList"></div>
     </div>
   </section>
 </main>
