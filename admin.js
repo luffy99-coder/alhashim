@@ -470,20 +470,29 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     var files = Array.prototype.slice.call(fileInput.files || [], 0, 30);
     fileInput.value = '';
     if (!files.length) return;
-    var ok = 0, ko = 0, i = 0;
+    var ok = 0, ko = 0, i = 0, why = '';
+    var ERR = { size: 'photo trop lourde', format: 'format non reconnu', full: 'galerie pleine', server: 'erreur du script Google (voir Exécutions dans Apps Script)', auth: 'session expirée' };
+    function fail(msg) { ko++; if (!why) why = msg; }
     galProg.hidden = false;
     (function next() {
       if (i >= files.length) {
         galProg.hidden = true;
-        say(ok + ' photo(s) ajoutée(s)' + (ko ? ', ' + ko + ' échec(s)' : '') + '.', ok === 0);
+        say(ok + ' photo(s) ajoutée(s)' + (ko ? ', ' + ko + ' échec(s) : ' + why : '') + '.', ok === 0);
         loadGal(); return;
       }
       var f = files[i++];
       galProg.textContent = 'Envoi de la photo ' + i + ' sur ' + files.length + '...';
-      if (!/^image\//.test(f.type) || f.size > 30 * 1024 * 1024) { ko++; return next(); }
-      resizeToJpeg(f).then(function (b64) { return api('gal_add', { name: f.name, data: b64 }); })
-        .then(function (j) { if (j && j.ok) ok++; else ko++; next(); })
-        .catch(function (e) { if (e && e.message === 'auth') { galProg.hidden = true; return; } ko++; next(); });
+      if (!/^image\//.test(f.type)) { fail('"' + f.name + '" n\'est pas reconnue comme une image (type : ' + (f.type || 'inconnu') + ')'); return next(); }
+      if (f.size > 30 * 1024 * 1024) { fail('"' + f.name + '" dépasse 30 Mo'); return next(); }
+      resizeToJpeg(f).then(function (b64) {
+        return api('gal_add', { name: f.name, data: b64 }).then(function (j) {
+          if (j && j.ok) ok++; else fail(ERR[j && j.error] || ('réponse du script : ' + (j && j.error)));
+          next();
+        }, function (e) {
+          if (e && e.message === 'auth') { galProg.hidden = true; return; }
+          fail('connexion impossible avec le script Google'); next();
+        });
+      }, function () { fail('"' + f.name + '" n\'a pas pu être lue par le navigateur'); next(); });
     })();
   });
 
