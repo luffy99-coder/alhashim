@@ -136,17 +136,10 @@
     <div class="section-head reveal">
       <span class="kicker" data-i18n="vc_gal_k">Galerie</span>
       <h2 data-i18n="vc_gal_t">Le centre en images</h2>
-      <p data-i18n="vc_gal_p">Les photos arrivent bientôt.</p>
+      <p data-i18n="vc_gal_p">Les moments de vie au centre.</p>
     </div>
-    <!-- Remplacer chaque .gal-item par : <div class="gal-item"><img src="photo.jpg" alt="..." loading="lazy"></div> -->
-    <div class="gallery">
-      <div class="gal-item reveal"><div class="ico">🏫</div><strong data-i18n="vc_g1"></strong><span data-i18n="vc_gal_ph"></span></div>
-      <div class="gal-item reveal" style="--d:0.1s"><div class="ico">🍽️</div><strong data-i18n="vc_g2"></strong><span data-i18n="vc_gal_ph"></span></div>
-      <div class="gal-item reveal" style="--d:0.2s"><div class="ico">🛏️</div><strong data-i18n="vc_g3"></strong><span data-i18n="vc_gal_ph"></span></div>
-      <div class="gal-item reveal"><div class="ico">🧵</div><strong data-i18n="vc_g4"></strong><span data-i18n="vc_gal_ph"></span></div>
-      <div class="gal-item reveal" style="--d:0.1s"><div class="ico">📖</div><strong data-i18n="vc_g5"></strong><span data-i18n="vc_gal_ph"></span></div>
-      <div class="gal-item reveal" style="--d:0.2s"><div class="ico">🎓</div><strong data-i18n="vc_g6"></strong><span data-i18n="vc_gal_ph"></span></div>
-    </div>
+    <div class="pgrid" id="galGrid"></div>
+    <div class="gal-more"><button type="button" class="btn btn-royal" id="galMore" hidden></button></div>
   </div>
 </section>
 <section class="section section-alt" style="padding-top:70px">
@@ -203,6 +196,13 @@
 <a class="wa-float" href="https://wa.me/22997593957" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">💬</a>
 
 <script src="i18n.js"></script>
+<div class="lb" id="lb" role="dialog" aria-modal="true" hidden>
+  <button type="button" class="lb-x" id="lbX">&#10005;</button>
+  <button type="button" class="lb-n prev" id="lbP">&#8249;</button>
+  <figure class="lb-f"><img id="lbImg" alt=""><figcaption id="lbC"></figcaption></figure>
+  <button type="button" class="lb-n next" id="lbN">&#8250;</button>
+</div>
+<script src="galerie-data.js"></script>
 <script src="vie-au-centre.js"></script>
 <script src="main.js"></script>
 </body>

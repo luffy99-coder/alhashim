@@ -97,3 +97,83 @@ ALH.i18n.extend({
     "vc_g4": "الورشات", "vc_g5": "تعلّم القرآن", "vc_g6": "التلاميذ"
   }
 });
+
+
+/* ---------- Galerie photos ---------- */
+ALH.i18n.extend({
+  "fr": { "vc_gal_p": "Les moments de vie au centre.", "vc_gal_more": "Voir plus de photos", "vc_lb_photo": "Photo du centre AL HASHIM", "vc_lb_close": "Fermer", "vc_lb_prev": "Photo précédente", "vc_lb_next": "Photo suivante" },
+  "en": { "vc_gal_p": "Everyday moments at the center.", "vc_gal_more": "See more photos", "vc_lb_photo": "AL HASHIM center photo", "vc_lb_close": "Close", "vc_lb_prev": "Previous photo", "vc_lb_next": "Next photo" },
+  "ar": { "vc_gal_p": "لحظات من الحياة في المركز.", "vc_gal_more": "عرض المزيد من الصور", "vc_lb_photo": "صورة من مركز AL HASHIM", "vc_lb_close": "إغلاق", "vc_lb_prev": "الصورة السابقة", "vc_lb_next": "الصورة التالية" }
+});
+
+(function () {
+  'use strict';
+  var grid = document.getElementById('galGrid'), more = document.getElementById('galMore');
+  var lb = document.getElementById('lb');
+  var data = window.ALH_GALERIE;
+  if (!grid || !lb || !data || !data.count) return;
+
+  var N = data.count, PAGE = 24, shown = 0, cur = 0, lastFocus = null, startX = null;
+  var img = document.getElementById('lbImg'), cap = document.getElementById('lbC');
+  function t(k) { return ALH.i18n.t(k); }
+  function src(i) { return data.dir + 'g' + ('00' + (i + 1)).slice(-3) + '.webp'; }
+
+  function moreLabel() {
+    more.textContent = t('vc_gal_more') + ' (' + (N - shown) + ')';
+    more.hidden = shown >= N;
+  }
+  function addPage() {
+    var end = Math.min(N, shown + PAGE), i, b, im;
+    for (i = shown; i < end; i++) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'pitem';
+      b.style.animationDelay = ((i - shown) % 6) * 0.05 + 's';
+      im = document.createElement('img'); im.src = src(i); im.alt = t('vc_lb_photo') + ' ' + (i + 1); im.loading = 'lazy'; im.decoding = 'async';
+      b.appendChild(im);
+      (function (k) { b.addEventListener('click', function () { openLb(k); }); })(i);
+      grid.appendChild(b);
+    }
+    shown = end; moreLabel();
+  }
+  more.addEventListener('click', addPage);
+
+  function show(i) {
+    cur = (i + N) % N;
+    img.src = src(cur); img.alt = t('vc_lb_photo') + ' ' + (cur + 1);
+    cap.textContent = (cur + 1) + ' / ' + N;
+    (new Image()).src = src((cur + 1) % N);
+  }
+  function openLb(i) {
+    lastFocus = document.activeElement;
+    show(i); lb.hidden = false; document.body.classList.add('lock');
+    document.getElementById('lbX').focus();
+  }
+  function closeLb() {
+    lb.hidden = true; document.body.classList.remove('lock'); img.removeAttribute('src');
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  function labels() {
+    document.getElementById('lbX').setAttribute('aria-label', t('vc_lb_close'));
+    document.getElementById('lbP').setAttribute('aria-label', t('vc_lb_prev'));
+    document.getElementById('lbN').setAttribute('aria-label', t('vc_lb_next'));
+  }
+  document.getElementById('lbX').addEventListener('click', closeLb);
+  document.getElementById('lbP').addEventListener('click', function () { show(cur - 1); });
+  document.getElementById('lbN').addEventListener('click', function () { show(cur + 1); });
+  lb.addEventListener('click', function (e) { if (e.target === lb) closeLb(); });
+  document.addEventListener('keydown', function (e) {
+    if (lb.hidden) return;
+    var rtl = document.documentElement.dir === 'rtl';
+    if (e.key === 'Escape') closeLb();
+    else if (e.key === 'ArrowRight') show(cur + (rtl ? -1 : 1));
+    else if (e.key === 'ArrowLeft') show(cur + (rtl ? 1 : -1));
+  });
+  lb.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; }, { passive: true });
+  lb.addEventListener('touchend', function (e) {
+    if (startX == null) return;
+    var dx = e.changedTouches[0].clientX - startX; startX = null;
+    if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1) * (document.documentElement.dir === 'rtl' ? -1 : 1));
+  }, { passive: true });
+  document.addEventListener('langchange', function () { labels(); moreLabel(); });
+
+  labels(); addPage();
+})();
