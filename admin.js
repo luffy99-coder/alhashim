@@ -451,20 +451,36 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
       if (!(e && e.message === 'auth')) { galState.hidden = false; galState.textContent = 'Impossible de charger la galerie. Réessaie.'; }
     });
   }
+  function drawToJpeg(src, w, h) {
+    var s = Math.min(1, 1600 / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.82).split(',')[1];
+  }
+  /* Lecture sans URL blob: (bloquée par la politique de sécurité du site) */
   function resizeToJpeg(file) {
-    return new Promise(function (resolve, reject) {
-      var url = URL.createObjectURL(file), im = new Image();
-      im.onload = function () {
-        URL.revokeObjectURL(url);
-        var s = Math.min(1, 1600 / Math.max(im.width, im.height));
-        var c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', 0.82).split(',')[1]);
-      };
-      im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('img')); };
-      im.src = url;
-    });
+    function viaReader() {
+      return new Promise(function (resolve, reject) {
+        var r = new FileReader();
+        r.onload = function () {
+          var im = new Image();
+          im.onload = function () { try { resolve(drawToJpeg(im, im.width, im.height)); } catch (e) { reject(e); } };
+          im.onerror = function () { reject(new Error('img')); };
+          im.src = r.result;
+        };
+        r.onerror = function () { reject(new Error('read')); };
+        r.readAsDataURL(file);
+      });
+    }
+    if (window.createImageBitmap) {
+      return createImageBitmap(file).then(function (bmp) {
+        var out = drawToJpeg(bmp, bmp.width, bmp.height);
+        if (bmp.close) bmp.close();
+        return out;
+      }).catch(viaReader);
+    }
+    return viaReader();
   }
   fileInput.addEventListener('change', function () {
     var files = Array.prototype.slice.call(fileInput.files || [], 0, 30);
