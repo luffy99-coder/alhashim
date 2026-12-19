@@ -8,9 +8,12 @@
    - image     : lien https d'une photo (lien de partage Google Drive accepté), facultatif
    - une       : oui pour mettre l'actu à la une (sinon vide)
    - publie    : mettre non pour masquer une ligne (vide ou oui = visible)
-   Publier : Fichier > Partager > Publier sur le web > feuille "Actualites" > format CSV > Publier,
-   puis coller le lien obtenu dans ALH_NEWS_CSV ci-dessous.
-   Tant que ALH_NEWS_CSV est vide, la page affiche 3 actualités d'EXEMPLE. */
+   MODE RECOMMANDE : coller l'URL de l'application Web du script (finit par /exec)
+   dans ALH_NEWS_URL. Les actualités s'ajoutent alors depuis la page admin.html.
+   MODE ALTERNATIF : Fichier > Partager > Publier sur le web > feuille "Actualites" > CSV,
+   puis coller le lien dans ALH_NEWS_CSV.
+   Tant que les deux sont vides, la page affiche 3 actualités d'EXEMPLE. */
+var ALH_NEWS_URL = "";
 var ALH_NEWS_CSV = "";
 
 ALH.i18n.extend({
@@ -235,9 +238,17 @@ ALH.i18n.extend({
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     state.hidden = true; render();
   }
+  function fail() { state.hidden = false; state.setAttribute('data-i18n', 'nw_error'); state.textContent = t('nw_error'); }
+  if (/^https:\/\//i.test(ALH_NEWS_URL)) {
+    fetch(ALH_NEWS_URL + (ALH_NEWS_URL.indexOf('?') > -1 ? '&' : '?') + 'action=news', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (j) { if (!j || j.ok === false) throw new Error('data'); finish(j.items || []); })
+      .catch(fail);
+    return;
+  }
   if (!/^https:\/\//i.test(ALH_NEWS_CSV)) { finish(SAMPLE); return; }
   fetch(ALH_NEWS_CSV, { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); })
     .then(function (txt) { finish(toItems(parseCSV(txt))); })
-    .catch(function () { state.hidden = false; state.setAttribute('data-i18n', 'nw_error'); state.textContent = t('nw_error'); });
+    .catch(fail);
 })();
