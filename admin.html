@@ -1,927 +1,114 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Espace admin | ONG Sabouyô</title>
-  <meta name="robots" content="noindex, nofollow" />
-  <link rel="icon" href="favicon.ico" sizes="any" />
-  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
-  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <meta name="theme-color" content="#1B3A5C" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bleu: #1B3A5C; --bleu-f: #0F2340; --vert: #2E7D4F; --vert-p: #E8F0E9; --fond: #F5F7F2;
-      --gris: #333333; --gris-l: #6B7280; --rouge: #B3261E; --bord: #DDE3EA;
-      --serif: 'Playfair Display', Georgia, serif; --sans: 'Inter', sans-serif;
-      --ombre: 0 4px 24px rgba(27,58,92,0.10);
-    }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { overflow-x: clip; }
-    body { font-family: var(--sans); background: var(--fond); color: var(--gris); line-height: 1.6; min-height: 100vh; overflow-x: clip; }
-    body.lock { overflow: hidden; }
-    button { font-family: inherit; cursor: pointer; }
-    input, textarea, select { font-family: inherit; font-size: 1rem; }
-    [hidden] { display: none !important; }
-
-    /* ---------- Connexion ---------- */
-    .login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
-      background: linear-gradient(160deg, var(--bleu-f), var(--bleu) 60%, #24506f); }
-    .login-card { background: #fff; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3); padding: 36px 30px 30px; width: 100%; max-width: 400px; text-align: center; }
-    .login-card img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 3px solid var(--vert); margin-bottom: 14px; }
-    .login-card h1 { font-family: var(--serif); color: var(--bleu); font-size: 1.6rem; line-height: 1.25; }
-    .login-card p.sub { color: var(--gris-l); font-size: .92rem; margin: 6px 0 22px; }
-    .pw { position: relative; }
-    .pw input { width: 100%; padding: 13px 48px 13px 14px; border: 1.5px solid var(--bord); border-radius: 10px; background: #fff; }
-    .pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 8px 10px; color: var(--gris-l); font-size: .8rem; font-weight: 600; }
-    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--vert); box-shadow: 0 0 0 3px rgba(46,125,79,.18); }
-    .err { color: var(--rouge); font-size: .88rem; min-height: 1.3em; margin: 10px 0 2px; text-align: left; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 10px; padding: 12px 22px; font-weight: 600; font-size: .95rem; transition: transform .15s, background .2s, box-shadow .2s; }
-    .btn:active { transform: scale(.97); }
-    .btn[disabled] { opacity: .6; cursor: wait; }
-    .btn-v { background: var(--vert); color: #fff; }
-    .btn-v:hover { background: #256a42; box-shadow: 0 6px 18px rgba(46,125,79,.3); }
-    .btn-b { background: var(--bleu); color: #fff; }
-    .btn-o { background: #fff; color: var(--bleu); border: 1.5px solid var(--bord); }
-    .btn-o:hover { border-color: var(--bleu); }
-    .btn-r { background: var(--rouge); color: #fff; }
-    .btn-full { width: 100%; margin-top: 8px; }
-    .demo-note { margin-top: 16px; font-size: .78rem; color: var(--gris-l); background: var(--vert-p); border-radius: 8px; padding: 8px 10px; }
-
-    /* ---------- Application ---------- */
-    .top { position: sticky; top: 0; z-index: 50; background: var(--bleu); color: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.18); }
-    .top-in { max-width: 1040px; margin: 0 auto; padding: 10px 5%; display: flex; align-items: center; gap: 12px; }
-    .top img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--vert); }
-    .top h1 { font-family: var(--serif); font-size: 1.05rem; flex: 1; line-height: 1.2; }
-    .top h1 small { display: block; font-family: var(--sans); font-weight: 400; font-size: .72rem; opacity: .75; }
-    .top a, .top button { color: #fff; background: rgba(255,255,255,.12); border: 0; border-radius: 8px; padding: 8px 12px; font-size: .82rem; font-weight: 500; text-decoration: none; }
-    .top a:hover, .top button:hover { background: rgba(255,255,255,.22); }
-    main { max-width: 1040px; margin: 0 auto; padding: 26px 5% 70px; }
-    .head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; justify-content: space-between; margin-bottom: 18px; }
-    .head h2 { font-family: var(--serif); color: var(--bleu); font-size: 1.7rem; line-height: 1.2; }
-    .head p { color: var(--gris-l); font-size: .88rem; margin-top: 4px; max-width: 560px; }
-    .tools { display: flex; gap: 10px; margin-bottom: 18px; }
-    .tools input { flex: 1; padding: 11px 14px; border: 1.5px solid var(--bord); border-radius: 10px; background: #fff; min-width: 0; }
-    .list { display: grid; gap: 12px; }
-    .item { display: flex; gap: 14px; background: #fff; border-radius: 12px; box-shadow: var(--ombre); padding: 12px; align-items: center; animation: up .35s ease both; }
-    @keyframes up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-    .thumb { width: 96px; height: 72px; border-radius: 8px; background: var(--vert-p); flex: none; overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--vert); font-family: var(--serif); font-size: 1.6rem; font-weight: 700; }
-    .thumb img { width: 100%; height: 100%; object-fit: cover; }
-    .info { flex: 1; min-width: 0; }
-    .info h3 { font-size: 1rem; color: var(--bleu); line-height: 1.35; overflow-wrap: anywhere; }
-    .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .78rem; color: var(--gris-l); margin-top: 4px; }
-    .chip { background: var(--vert-p); color: var(--vert); border-radius: 20px; padding: 1px 10px; font-weight: 600; }
-    .acts { display: flex; gap: 8px; flex: none; }
-    .acts button { border: 1.5px solid var(--bord); background: #fff; border-radius: 8px; padding: 8px 12px; font-size: .82rem; font-weight: 600; color: var(--bleu); }
-    .acts button:hover { border-color: var(--bleu); }
-    .acts .del { color: var(--rouge); }
-    .acts .del:hover { border-color: var(--rouge); }
-    .state { text-align: center; color: var(--gris-l); padding: 48px 12px; }
-    .state .btn { margin-top: 12px; }
-    .spin { width: 28px; height: 28px; border: 3px solid var(--vert-p); border-top-color: var(--vert); border-radius: 50%; animation: sp .8s linear infinite; margin: 0 auto 10px; }
-    @keyframes sp { to { transform: rotate(360deg); } }
-
-    /* ---------- Fenêtres ---------- */
-    .ov { position: fixed; inset: 0; z-index: 100; background: rgba(15,35,64,.55); display: flex; align-items: flex-start; justify-content: center; padding: 20px; overflow-y: auto; animation: fade .2s ease both; }
-    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-    .modal { background: #fff; border-radius: 16px; width: 100%; max-width: 640px; margin: auto; box-shadow: 0 24px 70px rgba(0,0,0,.35); animation: pop .25s ease both; }
-    @keyframes pop { from { transform: translateY(14px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
-    .m-h { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--bord); }
-    .m-h h3 { font-family: var(--serif); color: var(--bleu); font-size: 1.3rem; }
-    .m-x { background: none; border: 0; font-size: 1.6rem; line-height: 1; color: var(--gris-l); padding: 0 4px; }
-    .m-b { padding: 20px 22px 6px; display: grid; gap: 16px; }
-    .m-f { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 22px 22px; }
-    .fld label { display: block; font-size: .82rem; font-weight: 600; color: var(--bleu); margin-bottom: 5px; }
-    .fld input[type=text], .fld input[type=date], .fld input[type=url], .fld textarea { width: 100%; padding: 12px 14px; border: 1.5px solid var(--bord); border-radius: 10px; background: #fff; }
-    .fld textarea { min-height: 190px; resize: vertical; line-height: 1.55; }
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .hint { font-size: .76rem; color: var(--gris-l); margin-top: 4px; }
-    .cnt { text-align: right; }
-    .photo { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-    .pv { width: 130px; height: 90px; border-radius: 10px; background: var(--vert-p); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--vert); font-size: .75rem; text-align: center; flex: none; }
-    .pv img { width: 100%; height: 100%; object-fit: cover; }
-    .photo-b { display: grid; gap: 8px; }
-    .photo-b .btn { padding: 9px 16px; font-size: .85rem; }
-    details.adv { border: 1.5px dashed var(--bord); border-radius: 10px; padding: 10px 14px; }
-    details.adv summary { cursor: pointer; font-size: .84rem; font-weight: 600; color: var(--gris-l); }
-    details.adv .fld { margin-top: 12px; }
-    .m-err { color: var(--rouge); font-size: .88rem; padding: 0 22px; min-height: 1.2em; }
-    .confirm { max-width: 440px; }
-    .confirm .m-b { display: block; color: var(--gris); }
-    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--bleu-f); color: #fff; padding: 12px 20px; border-radius: 10px; font-size: .9rem; opacity: 0; pointer-events: none; transition: .3s; z-index: 200; max-width: 90vw; text-align: center; }
-    .toast.on { opacity: 1; transform: translateX(-50%); }
-    .toast.bad { background: var(--rouge); }
-
-    .top-in { flex-wrap: wrap; }
-    .tabs { max-width: 1040px; margin: 0 auto; padding: 14px 5% 0; display: flex; gap: 8px; }
-    .tabs button { border: 1.5px solid var(--bord); background: #fff; color: var(--bleu); border-radius: 20px; padding: 8px 18px; font-weight: 600; font-size: .88rem; }
-    .tabs button.on { background: var(--bleu); color: #fff; border-color: var(--bleu); }
-    .chip.b { background: #E4ECF5; color: var(--bleu); }
-    .chip.o { background: #FFF1D6; color: #8A5A00; }
-    .who { color: var(--gris-l); }
-    .pwbox { display: flex; gap: 8px; align-items: center; background: var(--vert-p); border: 1.5px dashed var(--vert); border-radius: 10px; padding: 12px 14px; }
-    .pwbox code { flex: 1; font-size: 1.25rem; font-weight: 600; letter-spacing: .06em; color: var(--bleu-f); overflow-wrap: anywhere; }
-    .pwbox button { border: 1.5px solid var(--bord); background: #fff; border-radius: 8px; padding: 8px 12px; font-weight: 600; font-size: .82rem; color: var(--bleu); }
-    .note { font-size: .84rem; color: var(--gris-l); }
-    .fld input[type=password] { width: 100%; padding: 12px 14px; border: 1.5px solid var(--bord); border-radius: 10px; background: #fff; }
-    @media (max-width: 640px) {
-      .top a { display: none; }
-      .tabs { padding-top: 12px; }
-      .item { flex-wrap: wrap; }
-      .thumb { width: 78px; height: 60px; }
-      .acts { width: 100%; }
-      .acts button { flex: 1; }
-      .row2 { grid-template-columns: 1fr; }
-      .ov { padding: 0; }
-      .modal { border-radius: 0; min-height: 100vh; }
-      .m-f { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--bord); padding: 12px 18px; }
-      .m-f .btn { flex: 1; }
-      .top h1 small { display: none; }
-    }
-    /* ---------- Mobile : en-tete et onglets ---------- */
-    @media (max-width: 640px) {
-      .top-in { padding: 10px 4% 12px; gap: 10px; row-gap: 10px; }
-      .top h1 { min-width: 0; flex: 0 0 calc(100% - 52px); max-width: calc(100% - 52px); font-size: clamp(.92rem, 4.4vw, 1.05rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .top a { display: flex; }
-      .top-in > a, .top-in > button { flex: 1 1 0; min-width: 0; min-height: 42px; align-items: center; justify-content: center; text-align: center; white-space: nowrap; padding: 8px 4px; font-size: clamp(.7rem, 3.2vw, .82rem); }
-      .top-in > a { order: 3; }
-      .top-in > #myAcc { order: 4; }
-      .top-in > #logout { order: 5; }
-      .tabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior-x: contain; padding: 12px 4% 4px; scroll-padding: 0 4%; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); }
-      .tabs::-webkit-scrollbar { display: none; }
-      .tabs::after { content: ""; flex: 0 0 22px; }
-      .tabs button { flex: 0 0 auto; white-space: nowrap; padding: 9px 16px; }
-    }
-    @media (max-width: 360px) {
-      .top img { width: 34px; height: 34px; }
-      .top-in { gap: 8px; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0B1F4D">
+<title>Administration - AL HASHIM</title>
+<link rel="icon" href="logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600&family=Cormorant+Garamond:wght@600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="ad">
+
+<header class="ad-top">
+  <div class="ad-in">
+    <a class="ad-brand" href="index.html" title="Voir le site"><img src="logo.jpg" alt="" width="34" height="34"><span>AL HASHIM <small>Administration</small></span></a>
+    <button type="button" class="ad-btn light" id="adLogout" hidden>Se déconnecter</button>
+  </div>
+</header>
+
+<div class="ad-demo" id="adDemo" hidden>MODE DÉMO : les données sont fictives et ne sont pas enregistrées. Mot de passe de démonstration : <b>demo</b></div>
+
+<main class="ad-wrap">
 
   <!-- Connexion -->
-  <section class="login" id="loginView">
-    <div class="login-card">
-      <img src="logo.webp" alt="Logo ONG Sabouyô" />
-      <h1>Espace admin</h1>
-      <p class="sub">ONG Sabouyô - gestion du contenu du site</p>
-      <form id="loginForm" autocomplete="on" novalidate>
-        <div class="pw" style="margin-bottom:10px">
-          <input type="text" id="idf" placeholder="Identifiant" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="Identifiant" style="padding-right:14px" />
-        </div>
-        <div class="pw">
-          <input type="password" id="pw" placeholder="Mot de passe" autocomplete="current-password" aria-label="Mot de passe" />
-          <button type="button" id="pwToggle">Voir</button>
-        </div>
-        <div class="err" id="loginErr" role="alert"></div>
-        <button class="btn btn-v btn-full" id="loginBtn" type="submit">Se connecter</button>
-      </form>
-      <div class="demo-note" id="demoNote" hidden>Mode démo : aucune donnée réelle. Identifiant <b>presidente</b> ou <b>editeur</b>, mot de passe <b>demo</b></div>
-    </div>
+  <section class="ad-card ad-login" id="adLogin">
+    <h1>Connexion</h1>
+    <p class="ad-muted">Espace réservé à l'équipe du centre.</p>
+    <form id="adLoginForm" novalidate>
+      <div class="fld"><label for="adPass">Mot de passe</label><input id="adPass" type="password" autocomplete="current-password" required></div>
+      <div class="ins-err" id="adLoginErr" role="alert"></div>
+      <button type="submit" class="btn btn-royal" id="adLoginBtn">Se connecter</button>
+    </form>
   </section>
 
-  <!-- Application -->
-  <div id="appView" hidden>
-    <header class="top">
-      <div class="top-in">
-        <img src="logo.webp" alt="" />
-        <h1>Espace admin<small id="whoLine">ONG Sabouyô</small></h1>
-        <a href="actualites.html" target="_blank" rel="noopener">Voir le site</a>
-        <button type="button" id="myAcc">Mon compte</button>
-        <button type="button" id="logout">Déconnexion</button>
+  <!-- Tableau de bord -->
+  <section id="adPanel" hidden>
+    <nav class="ad-tabs" aria-label="Sections">
+      <button type="button" class="on" data-tab="news">Actualités</button>
+      <button type="button" data-tab="gal">Galerie</button>
+      <button type="button" data-tab="ins">Inscriptions <span class="ad-n" id="adNIns" hidden></span></button>
+      <button type="button" data-tab="msg">Messages <span class="ad-n" id="adNMsg" hidden></span></button>
+    </nav>
+
+    <div id="adListView">
+      <div class="ad-bar">
+        <h2>Actualités</h2>
+        <button type="button" class="btn btn-royal" id="adNew">+ Nouvelle actualité</button>
       </div>
-    </header>
-    <div class="tabs" id="tabs" hidden>
-      <button type="button" id="tabActus" class="on">Actualités</button>
-      <button type="button" id="tabGal">Galerie</button>
-      <button type="button" id="tabEq">Équipe</button>
-      <button type="button" id="tabMsg">Messages</button>
-      <button type="button" id="tabComptes">Comptes</button>
+      <p class="ad-muted" id="adState">Chargement...</p>
+      <div class="ad-list" id="adList"></div>
     </div>
-    <main id="mainComptes" hidden>
-      <div class="head">
-        <div>
-          <h2>Comptes</h2>
-          <p>Chaque personne a son propre accès. Les éditeurs peuvent ajouter et modifier, mais pas supprimer. Seule la présidente gère les comptes.</p>
+
+    <div id="adEditView" hidden>
+      <div class="ad-bar">
+        <h2 id="adEditTitle">Nouvelle actualité</h2>
+        <button type="button" class="ad-btn" id="adCancel">Retour à la liste</button>
+      </div>
+      <form class="ad-card" id="adForm" novalidate>
+        <div class="fgrid">
+          <div class="fld full"><label for="f_titre">Titre <span class="req">*</span></label><input id="f_titre" name="titre" maxlength="120" required><span class="err"></span></div>
+          <div class="fld"><label for="f_date">Date <span class="req">*</span></label><input id="f_date" name="date" type="date" required><span class="err"></span></div>
+          <div class="fld"><label for="f_cat">Catégorie <span class="req">*</span></label>
+            <select id="f_cat" name="categorie" required><option value="annonces">Annonces</option><option value="evenements">Événements</option><option value="vie">Vie du centre</option></select><span class="err"></span></div>
+          <div class="fld full"><label for="f_resume">Résumé court <span class="req">*</span> <span class="opt" id="cntResume">0/300</span></label><textarea id="f_resume" name="resume" maxlength="300" rows="3" required></textarea><span class="err"></span></div>
+          <div class="fld full"><label for="f_contenu">Texte complet <span class="req">*</span> <span class="opt">(un retour à la ligne = un nouveau paragraphe)</span></label><textarea id="f_contenu" name="contenu" maxlength="4000" rows="9" required></textarea><span class="err"></span></div>
+          <div class="fld full"><label for="f_image">Lien de la photo <span class="opt">(facultatif, lien https ou lien de partage Google Drive)</span></label><input id="f_image" name="image" type="url" maxlength="500" placeholder="https://"><span class="err"></span></div>
         </div>
-        <button class="btn btn-v" id="newAcc" type="button">+ Nouveau compte</button>
-      </div>
-      <div class="list" id="accList"></div>
-    </main>
-    <main id="mainGal" hidden>
-      <div class="head"><div><h2>Galerie</h2><p>Un album par événement. Même titre qu'une actualité = les deux sont reliés.</p></div>
-      <button class="btn btn-v" id="gNew" type="button">+ Nouvel album</button></div>
-      <div class="list" id="gList"></div>
-    </main>
-    <main id="mainEq" hidden><div class="head"><div><h2>Équipe</h2><p>Membres affichés sur la page Équipe.</p></div>
-      <button class="btn btn-v" id="eNew" type="button">+ Nouveau membre</button></div><div class="list" id="eList"></div></main>
-    <main id="mainMsg" hidden><div class="head"><div><h2>Messages</h2><p>Messages envoyés depuis la page Contact.</p></div></div><div class="list" id="mList"></div></main>
-    <main id="mainActus">
-      <div class="head">
-        <div>
-          <h2>Actualités</h2>
-          <p>Les changements apparaissent sur le site au bout de quelques minutes (délai de publication de Google).</p>
+        <div class="ad-checks">
+          <label class="ad-check"><input type="checkbox" name="une"> Mettre à la une</label>
+          <label class="ad-check"><input type="checkbox" name="publie" checked> Publiée (visible sur le site)</label>
         </div>
-        <button class="btn btn-v" id="newBtn" type="button">+ Nouvelle actualité</button>
-      </div>
-      <div class="tools"><input type="search" id="q" placeholder="Rechercher une actualité" aria-label="Rechercher" /></div>
-      <div class="list" id="list"></div>
-    </main>
-  </div>
-
-  <div class="ov" id="galOv" hidden><div class="modal" role="dialog" aria-modal="true">
-    <div class="m-h"><h3 id="gH">Album</h3><button class="m-x" id="gX" type="button" aria-label="Fermer">&times;</button></div>
-    <div class="m-b">
-      <div class="fld"><label for="gTitre">Titre de l'album</label><input type="text" id="gTitre" maxlength="150" /></div>
-      <div class="row2"><div class="fld"><label for="gDate">Date</label><input type="date" id="gDate" /></div>
-      <div class="fld"><label for="gCat">Catégorie</label><input type="text" id="gCat" maxlength="40" /></div></div>
-      <div class="fld"><label for="gFiles">Ajouter des photos</label><input type="file" id="gFiles" accept="image/*" multiple /></div>
-      <div id="gPh"></div><p id="gErr" role="alert" style="color:#b3261e"></p>
-      <button class="btn btn-v" id="gSave" type="button">Enregistrer</button>
-      <button class="btn" id="gDel" type="button" style="color:#b3261e">Supprimer l'album</button>
-    </div></div></div>
-
-  <div class="ov" id="eqOv" hidden><div class="modal" role="dialog" aria-modal="true">
-    <div class="m-h"><h3>Membre</h3><button class="m-x" id="eX" type="button" aria-label="Fermer">&times;</button></div>
-    <div class="m-b">
-      <div class="fld"><label for="enom">Nom complet</label><input type="text" id="enom" maxlength="100" /></div>
-      <div class="row2"><div class="fld"><label for="eposte">Poste</label><input type="text" id="eposte" maxlength="100" /></div>
-      <div class="fld"><label for="ecategorie">Catégorie</label><input type="text" id="ecategorie" maxlength="60" list="eCats" /><datalist id="eCats"><option value="Conseil d'Administration"></option><option value="Conseil de Surveillance"></option></datalist></div></div>
-      <div class="fld"><label for="eFile">Photo</label><input type="file" id="eFile" accept="image/*" /><div class="hint" id="ePh"></div></div>
-      <div class="fld"><label for="ebio">Biographie</label><textarea id="ebio" maxlength="1500"></textarea></div>
-      <p><label><input type="checkbox" id="emasquer" /> Masquer sur le site</label></p>
-      <p id="eErr" role="alert" style="color:#b3261e"></p>
-      <button class="btn btn-v" id="eSave" type="button">Enregistrer</button>
-      <button class="btn" id="eDel" type="button" style="color:#b3261e">Supprimer</button>
-    </div></div></div>
-
-  <!-- Éditeur -->
-  <div class="ov" id="editOv" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edTitle">
-      <div class="m-h"><h3 id="edTitle">Nouvelle actualité</h3><button class="m-x" id="edX" type="button" aria-label="Fermer">&times;</button></div>
-      <div class="m-b">
-        <div class="fld"><label for="fTitre">Titre</label><input type="text" id="fTitre" maxlength="150" /></div>
-        <div class="row2">
-          <div class="fld"><label for="fDate">Date</label><input type="date" id="fDate" /></div>
-          <div class="fld"><label for="fCat">Catégorie</label><input type="text" id="fCat" maxlength="40" list="cats" placeholder="Ex : Paix, Événement" /><datalist id="cats"></datalist></div>
+        <div class="ins-err" id="adFormErr" role="alert"></div>
+        <div class="ad-form-actions">
+          <button type="submit" class="btn btn-royal" id="adSave">Enregistrer</button>
+          <button type="button" class="ad-btn" id="adCancel2">Annuler</button>
         </div>
-        <div class="fld"><label for="fTxt">Texte de l'actualité</label><textarea id="fTxt" maxlength="8000"></textarea><div class="hint cnt" id="cnt">0 / 8000</div></div>
-        <div class="fld">
-          <label>Photo</label>
-          <div class="photo">
-            <div class="pv" id="pv">Aucune photo</div>
-            <div class="photo-b">
-              <button class="btn btn-o" id="pick" type="button">Choisir une photo</button>
-              <button class="btn btn-o" id="rmImg" type="button" hidden>Retirer la photo</button>
-              <input type="file" id="file" accept="image/*" hidden />
-            </div>
-          </div>
-          <div class="hint" id="imgSt">La photo est réduite automatiquement avant l'envoi.</div>
-        </div>
-        <details class="adv">
-          <summary>Options avancées</summary>
-          <div class="fld"><label for="fImg">Lien de la photo</label><input type="url" id="fImg" placeholder="https://..." /><div class="hint">Rempli automatiquement quand vous choisissez une photo.</div></div>
-          <div class="fld"><label for="fSlug">Identifiant (slug)</label><input type="text" id="fSlug" maxlength="80" /><div class="hint">Laissez vide pour qu'il soit créé à partir du titre. Il relie l'actualité à l'album de la galerie qui a le même titre.</div></div>
-        </details>
+      </form>
+    </div>
+    <div id="adGalView" hidden>
+      <div class="ad-bar">
+        <h2>Galerie</h2>
+        <label class="btn btn-royal ad-up" for="adFile">+ Ajouter des photos</label>
+        <input type="file" id="adFile" accept="image/*" multiple hidden>
       </div>
-      <div class="m-err" id="edErr" role="alert"></div>
-      <div class="m-f"><button class="btn btn-o" id="edCancel" type="button">Annuler</button><button class="btn btn-v" id="edSave" type="button">Enregistrer</button></div>
+      <p class="ad-muted">Les nouvelles photos s'affichent en premier sur la page "Vie au centre". Elles sont réduites automatiquement avant l'envoi.</p>
+      <p class="ad-prog" id="adGalProg" hidden></p>
+      <p class="ad-muted" id="adGalState">Chargement...</p>
+      <div class="ad-galgrid" id="adGalGrid"></div>
     </div>
-  </div>
-
-  <!-- Confirmation de suppression -->
-  <div class="ov" id="delOv" hidden>
-    <div class="modal confirm" role="dialog" aria-modal="true" aria-labelledby="delT">
-      <div class="m-h"><h3 id="delT">Supprimer l'actualité ?</h3><button class="m-x" id="delX" type="button" aria-label="Fermer">&times;</button></div>
-      <div class="m-b"><p id="delTxt"></p></div>
-      <div class="m-err" id="delErr" role="alert"></div>
-      <div class="m-f"><button class="btn btn-o" id="delNo" type="button">Annuler</button><button class="btn btn-r" id="delYes" type="button">Supprimer</button></div>
+    <div id="adInsView" hidden>
+      <div class="ad-bar"><h2>Inscriptions</h2></div>
+      <div class="ad-fil" id="adInsFilters"><button type="button" class="on" data-f="all">Tous</button><button type="button" data-f="Nouveau">Nouveaux</button><button type="button" data-f="Traité">Traités</button></div>
+      <p class="ad-muted" id="adInsState">Chargement...</p>
+      <div class="ad-list" id="adInsList"></div>
     </div>
-  </div>
-
-  <!-- Nouveau compte -->
-  <div class="ov" id="accOv" hidden>
-    <div class="modal confirm" role="dialog" aria-modal="true" aria-labelledby="accT">
-      <div class="m-h"><h3 id="accT">Nouveau compte éditeur</h3><button class="m-x" id="accX" type="button" aria-label="Fermer">&times;</button></div>
-      <div class="m-b">
-        <div class="fld"><label for="aNom">Nom de la personne</label><input type="text" id="aNom" maxlength="60" placeholder="Ex : Awa Bio" autocomplete="off" /></div>
-        <div class="fld"><label for="aId">Identifiant de connexion</label><input type="text" id="aId" maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="off" /><div class="hint">3 à 20 caractères : lettres minuscules, chiffres, - et _. Doit commencer par une lettre.</div></div>
-        <p class="note">Un mot de passe provisoire sera créé. La personne devra le changer à sa première connexion.</p>
-      </div>
-      <div class="m-err" id="accErr" role="alert"></div>
-      <div class="m-f"><button class="btn btn-o" id="accNo" type="button">Annuler</button><button class="btn btn-v" id="accYes" type="button">Créer le compte</button></div>
+    <div id="adMsgView" hidden>
+      <div class="ad-bar"><h2>Messages</h2></div>
+      <div class="ad-fil" id="adMsgFilters"><button type="button" class="on" data-f="all">Tous</button><button type="button" data-f="Nouveau">Nouveaux</button><button type="button" data-f="Traité">Traités</button></div>
+      <p class="ad-muted" id="adMsgState">Chargement...</p>
+      <div class="ad-list" id="adMsgList"></div>
     </div>
-  </div>
+  </section>
+</main>
 
-  <!-- Mot de passe provisoire (affiché une seule fois) -->
-  <div class="ov" id="resOv" hidden>
-    <div class="modal confirm" role="dialog" aria-modal="true" aria-labelledby="resT">
-      <div class="m-h"><h3 id="resT">Compte prêt</h3></div>
-      <div class="m-b">
-        <p id="resTxt"></p>
-        <div class="pwbox"><code id="resPw"></code><button type="button" id="resCopy">Copier</button></div>
-        <p class="note">Ce mot de passe ne sera plus affiché. Transmettez-le à la personne de façon privée : elle devra le changer dès sa première connexion.</p>
-      </div>
-      <div class="m-f"><button class="btn btn-v" id="resOk" type="button">J'ai noté le mot de passe</button></div>
-    </div>
-  </div>
+<div class="ad-toast" id="adToast" role="status" aria-live="polite" hidden></div>
 
-  <!-- Retirer / réinitialiser un compte -->
-  <div class="ov" id="rmOv" hidden>
-    <div class="modal confirm" role="dialog" aria-modal="true" aria-labelledby="rmT">
-      <div class="m-h"><h3 id="rmT"></h3><button class="m-x" id="rmX" type="button" aria-label="Fermer">&times;</button></div>
-      <div class="m-b"><p id="rmTxt"></p></div>
-      <div class="m-err" id="rmErr" role="alert"></div>
-      <div class="m-f"><button class="btn btn-o" id="rmNo" type="button">Annuler</button><button class="btn btn-r" id="rmYes" type="button"></button></div>
-    </div>
-  </div>
-
-  <!-- Changer son mot de passe -->
-  <div class="ov" id="pwOv" hidden>
-    <div class="modal confirm" role="dialog" aria-modal="true" aria-labelledby="pwT">
-      <div class="m-h"><h3 id="pwT">Changer mon mot de passe</h3><button class="m-x" id="pwX" type="button" aria-label="Fermer">&times;</button></div>
-      <div class="m-b">
-        <p class="note" id="pwIntro" hidden>Pour votre sécurité, choisissez votre propre mot de passe avant de continuer.</p>
-        <div class="fld"><label for="pOld" id="pOldL">Mot de passe actuel</label><input type="password" id="pOld" autocomplete="current-password" /></div>
-        <div class="fld"><label for="pNew">Nouveau mot de passe</label><input type="password" id="pNew" autocomplete="new-password" /><div class="hint">10 caractères minimum.</div></div>
-        <div class="fld"><label for="pNew2">Confirmer le nouveau mot de passe</label><input type="password" id="pNew2" autocomplete="new-password" /></div>
-      </div>
-      <div class="m-err" id="pwErr" role="alert"></div>
-      <div class="m-f"><button class="btn btn-o" id="pwNo" type="button">Annuler</button><button class="btn btn-v" id="pwYes" type="button">Enregistrer</button></div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast" role="status"></div>
-
-<script>
-/* URL du script Google (se termine par /exec). Vide = mode démo (mot de passe : demo). */
-const SCRIPT_URL='https://script.google.com/macros/s/AKfycbx0TDL5HjSdUXmrXQSfbvnTYPpD4zbT9yfVOdZd2CaWGfzxi8iBPkyhLbflzUrxDul0aQ/exec';
-const DEMO=!SCRIPT_URL;
-
-const $=id=>document.getElementById(id);
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fold=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-const MSG={
-  mdp:'Mot de passe incorrect.',
-  bloque:'Trop d\'essais. Réessayez dans 15 minutes.',
-  config:'Le mot de passe n\'est pas encore configuré côté serveur.',
-  titre:'Le titre doit contenir au moins 3 caractères.',
-  contenu:'Le texte de l\'actualité est obligatoire.',
-  date:'La date n\'est pas valide.',
-  image:'Le lien de la photo n\'est pas valide (il doit commencer par https://).',
-  taille:'La photo est trop lourde.',
-  format:'Format de photo non pris en charge.',
-  obsolete:'Cette actualité a été modifiée ailleurs. La liste est rechargée, recommencez.',
-  introuvable:'Cette actualité n\'existe plus. La liste est rechargée.',
-  serveur:'Erreur du serveur. Réessayez dans un instant.',
-  reseau:'Connexion impossible. Vérifiez internet et réessayez.',
-  droit:'Vous n\'avez pas le droit de faire cette action.',
-  temp:'Changez d\'abord votre mot de passe provisoire.',
-  id:'Identifiant invalide : 3 à 20 caractères (minuscules, chiffres, - et _), commençant par une lettre.',
-  nom:'Le nom doit contenir au moins 2 caractères.',
-  existe:'Cet identifiant existe déjà.',
-  limite:'Nombre maximum de comptes atteint.',
-  ancien:'Le mot de passe actuel est incorrect.',
-  mdpcourt:'Le nouveau mot de passe doit contenir au moins 10 caractères.',
-  identique:'Le nouveau mot de passe doit être différent de l\'ancien.',
-  conf:'Les deux nouveaux mots de passe ne sont pas identiques.'
-};
-let token='',me=null,items=[],editing=null,deleting=null,upBusy=false,accs=[],accTarget=null,pwForced=false,idTouched=false;
-const isPres=()=>!!me&&me.role==='presidente';
-const roleLbl=r=>r==='presidente'?'Présidente':'Éditeur';
-try{token=sessionStorage.getItem('sab_adm')||'';}catch(e){}
-
-/* ---------- Appels au script ---------- */
-let DEMO_DATA=[
-  {row:2,titre:'Journée de sensibilisation à la paix',date:'2026-12-10',contenu:'Texte de démonstration.',image:'',categorie:'Paix',slug:'',modifiePar:'Présidente'},
-  {row:3,titre:'Atelier sur l\'égalité femmes-hommes',date:'2026-11-22',contenu:'Texte de démonstration.',image:'',categorie:'Égalité',slug:'',modifiePar:''},
-  {row:4,titre:'Opération reboisement à Djougou',date:'2026-10-05',contenu:'Texte de démonstration.',image:'',categorie:'Environnement',slug:'',modifiePar:''}
-];
-let DEMO_ACC={
-  presidente:{nom:'Présidente',role:'presidente',pw:'demo',temp:false},
-  editeur:{nom:'Éditeur démo',role:'editeur',pw:'demo',temp:false}
-};
-const demoPw=()=>'Demo'+Math.random().toString(36).slice(2,10);
-const hasK=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-function demo(action,d){
-  return new Promise(res=>setTimeout(()=>{
-    const pub=(id,a)=>({id:id,nom:a.nom,role:a.role,temp:!!a.temp});
-    if(action==='login'){
-      const id=String(d.id||'').trim().toLowerCase(),a=hasK(DEMO_ACC,id)?DEMO_ACC[id]:null;
-      return res(a&&a.pw===d.password?{ok:true,token:'demo:'+id,user:pub(id,a)}:{ok:false,erreur:'mdp'});
-    }
-    const uid=String(token||'').replace('demo:',''),u=hasK(DEMO_ACC,uid)?DEMO_ACC[uid]:null;
-    if(!u) return res({ok:false,erreur:'auth'});
-    if(action==='me') return res({ok:true,user:pub(uid,u)});
-    if(action==='pw_change'){
-      if(u.pw!==d.old) return res({ok:false,erreur:'ancien'});
-      if(String(d.neu||'').length<10) return res({ok:false,erreur:'mdpcourt'});
-      if(d.neu===d.old) return res({ok:false,erreur:'identique'});
-      u.pw=d.neu;u.temp=false;return res({ok:true,token:'demo:'+uid,user:pub(uid,u)});
-    }
-    if(u.temp) return res({ok:false,erreur:'temp'});
-    if(action==='actu_list') return res({ok:true,items:DEMO_DATA.map(x=>Object.assign({},x))});
-    if(action==='actu_save'){
-      const it=Object.assign({},d.item);it.modifiePar=u.nom;
-      if(it.row){const x=DEMO_DATA.find(a=>a.row===it.row);if(!x) return res({ok:false,erreur:'introuvable'});Object.assign(x,it);}
-      else{it.row=Math.max(1,...DEMO_DATA.map(a=>a.row))+1;DEMO_DATA.push(it);}
-      return res({ok:true,row:it.row});
-    }
-    if(action==='actu_delete'){
-      if(u.role!=='presidente') return res({ok:false,erreur:'droit'});
-      DEMO_DATA=DEMO_DATA.filter(a=>a.row!==d.row);return res({ok:true});
-    }
-    if(action==='img_upload') return res({ok:true,url:'https://lh3.googleusercontent.com/d/demo'});
-    if(action.indexOf('acc_')===0){
-      if(u.role!=='presidente') return res({ok:false,erreur:'droit'});
-      if(action==='acc_list') return res({ok:true,items:Object.keys(DEMO_ACC).map(k=>pub(k,DEMO_ACC[k]))});
-      const id=String(d.id||'').trim().toLowerCase();
-      if(action==='acc_create'){
-        if(!/^[a-z][a-z0-9_-]{2,19}$/.test(id)) return res({ok:false,erreur:'id'});
-        if(String(d.nom||'').trim().length<2) return res({ok:false,erreur:'nom'});
-        if(hasK(DEMO_ACC,id)) return res({ok:false,erreur:'existe'});
-        const m=demoPw();DEMO_ACC[id]={nom:String(d.nom).trim(),role:'editeur',pw:m,temp:true};
-        return res({ok:true,id:id,nom:DEMO_ACC[id].nom,mdp:m});
-      }
-      const t=hasK(DEMO_ACC,id)?DEMO_ACC[id]:null;
-      if(!t) return res({ok:false,erreur:'introuvable'});
-      if(t.role==='presidente') return res({ok:false,erreur:'droit'});
-      if(action==='acc_reset'){const m=demoPw();t.pw=m;t.temp=true;return res({ok:true,id:id,nom:t.nom,mdp:m});}
-      if(action==='acc_remove'){delete DEMO_ACC[id];return res({ok:true});}
-    }
-    res({ok:false,erreur:'inconnu'});
-  },350));
-}
-async function api(action,data){
-  data=Object.assign({},data||{});
-  if(DEMO){const j=await demo(action,data);if(j&&j.erreur==='auth'){logout('Session expirée, reconnectez-vous.');}return j;}
-  data.action=action; if(action!=='login') data.token=token;
-  let r;
-  try{
-    r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data)});
-    if(!r.ok) throw new Error('http');
-  }catch(e){return {ok:false,erreur:'reseau'};}
-  let j;
-  try{j=await r.json();}catch(e){return {ok:false,erreur:'serveur'};}
-  if(j&&j.erreur==='auth'){logout('Session expirée, reconnectez-vous.');return {ok:false,erreur:'auth'};}
-  return j;
-}
-
-/* ---------- Outils ---------- */
-let tt;
-function toast(t,bad){const el=$('toast');el.textContent=t;el.className='toast on'+(bad?' bad':'');clearTimeout(tt);tt=setTimeout(()=>{el.className='toast';},3200);}
-function imgSrc(u){
-  u=(u||'').trim(); if(!u) return '';
-  const m=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/)||u.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([\w-]+)/);
-  if(m) return 'https://lh3.googleusercontent.com/d/'+m[1];
-  return /^https:\/\//i.test(u)?u:'';
-}
-function fmtDate(iso){
-  const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return '';
-  return new Date(+m[1],m[2]-1,+m[3]).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
-}
-function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function lock(on){document.body.classList.toggle('lock',on);}
-
-/* ---------- Connexion ---------- */
-function showApp(){
-  $('loginView').hidden=true;$('appView').hidden=false;
-  $('whoLine').textContent='ONG Sabouyô - '+me.nom+' ('+roleLbl(me.role)+')';
-  $('tabs').hidden=false;$('tabComptes').hidden=!isPres();
-  showTab('actus');
-  if(me.temp){openPw(true);return;}
-  loadList();
-}
-function logout(msg){
-  token='';me=null;pwForced=false;try{sessionStorage.removeItem('sab_adm');}catch(e){}
-  ['eqOv','galOv','editOv','delOv','accOv','resOv','rmOv','pwOv'].forEach(i=>{$(i).hidden=true;});lock(false);
-  editing=null;deleting=null;accTarget=null;
-  $('appView').hidden=true;$('loginView').hidden=false;$('pw').value='';
-  $('loginErr').textContent=msg||'';
-}
-async function boot(){
-  const r=await api('me');
-  if(r&&r.ok){me=r.user;showApp();}
-  else if(!(r&&r.erreur==='auth')) logout(MSG[r&&r.erreur]||'');
-}
-$('demoNote').hidden=!DEMO;
-$('pwToggle').addEventListener('click',()=>{const p=$('pw');const show=p.type==='password';p.type=show?'text':'password';$('pwToggle').textContent=show?'Masquer':'Voir';});
-$('loginForm').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const idv=$('idf').value.trim(),pw=$('pw').value;
-  if(!idv||!pw){$('loginErr').textContent='Saisissez l\'identifiant et le mot de passe.';return;}
-  const b=$('loginBtn');b.disabled=true;b.textContent='Connexion...';$('loginErr').textContent='';
-  const r=await api('login',{id:idv,password:pw});
-  b.disabled=false;b.textContent='Se connecter';
-  if(r&&r.ok){token=r.token;me=r.user;try{sessionStorage.setItem('sab_adm',token);}catch(e){}$('pw').value='';showApp();}
-  else $('loginErr').textContent=MSG[r&&r.erreur]||MSG.serveur;
-});
-$('logout').addEventListener('click',()=>logout(''));
-
-/* ---------- Onglets ---------- */
-function showTab(t){
-  const c=t==='comptes'&&isPres();
-  const g=t==='galerie';$('mainGal').hidden=!g;['Eq','Msg'].forEach(n=>{const on=t===n;$('main'+n).hidden=!on;$('tab'+n).classList.toggle('on',on);});const x=t==='Eq'||t==='Msg';$('tabGal').classList.toggle('on',g);$('mainActus').hidden=c||g||x;$('mainComptes').hidden=!c;
-  $('tabActus').classList.toggle('on',!c&&!g&&!x);$('tabComptes').classList.toggle('on',c);
-  if(c) loadAccs();
-}
-$('tabActus').addEventListener('click',()=>{showTab('actus');loadList();});
-$('tabComptes').addEventListener('click',()=>showTab('comptes'));
-
-/* ---------- Mon mot de passe ---------- */
-function relock(){lock([...document.querySelectorAll('.ov')].some(o=>!o.hidden));}
-function openPw(forced){
-  pwForced=!!forced;
-  $('pOld').value='';$('pNew').value='';$('pNew2').value='';$('pwErr').textContent='';
-  $('pwIntro').hidden=!forced;$('pwX').hidden=!!forced;$('pwNo').hidden=!!forced;
-  $('pOldL').textContent=forced?'Mot de passe provisoire':'Mot de passe actuel';
-  $('pwT').textContent=forced?'Choisissez votre mot de passe':'Changer mon mot de passe';
-  $('pwOv').hidden=false;relock();setTimeout(()=>$('pOld').focus(),60);
-}
-function closePw(){if(pwForced) return;$('pwOv').hidden=true;relock();}
-$('myAcc').addEventListener('click',()=>openPw(false));
-$('pwX').addEventListener('click',closePw);$('pwNo').addEventListener('click',closePw);
-$('pwYes').addEventListener('click',async()=>{
-  const o=$('pOld').value,n=$('pNew').value,n2=$('pNew2').value;
-  if(!o){$('pwErr').textContent=MSG.ancien;return;}
-  if(n.length<10){$('pwErr').textContent=MSG.mdpcourt;return;}
-  if(n!==n2){$('pwErr').textContent=MSG.conf;return;}
-  const b=$('pwYes');b.disabled=true;b.textContent='Enregistrement...';$('pwErr').textContent='';
-  const r=await api('pw_change',{old:o,neu:n});
-  b.disabled=false;b.textContent='Enregistrer';
-  if(r&&r.ok){
-    token=r.token;me=r.user;try{sessionStorage.setItem('sab_adm',token);}catch(e){}
-    const was=pwForced;pwForced=false;$('pwOv').hidden=true;relock();
-    toast('Mot de passe changé.');
-    if(was) loadList();
-    return;
-  }
-  if(r&&r.erreur==='auth') return;
-  $('pwErr').textContent=MSG[r&&r.erreur]||MSG.serveur;
-});
-
-/* ---------- Liste ---------- */
-async function loadList(){
-  $('list').innerHTML='<div class="state"><div class="spin"></div>Chargement...</div>';
-  const r=await api('actu_list');
-  if(!r||!r.ok){
-    if(r&&r.erreur==='auth') return;
-    $('list').innerHTML='<div class="state">'+esc(MSG[r&&r.erreur]||MSG.serveur)+'<br><button class="btn btn-b" id="retry" type="button">Réessayer</button></div>';
-    $('retry').addEventListener('click',loadList);return;
-  }
-  items=(r.items||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.row-a.row);
-  renderList();
-}
-function renderList(){
-  const nq=fold($('q').value).trim();
-  const rows=items.filter(a=>!nq||fold(a.titre+' '+a.categorie+' '+a.contenu).includes(nq));
-  if(!rows.length){
-    $('list').innerHTML='<div class="state">'+(items.length?'Aucun résultat.':'Aucune actualité pour le moment.<br>Cliquez sur « Nouvelle actualité » pour commencer.')+'</div>';return;
-  }
-  $('list').innerHTML=rows.map((a,i)=>{
-    const src=imgSrc(a.image);
-    return '<div class="item" style="animation-delay:'+Math.min(i,8)*40+'ms">'+
-      '<div class="thumb">'+(src?'<img src="'+esc(src)+'" alt="" loading="lazy" onerror="this.remove()">':esc(a.titre.charAt(0)))+'</div>'+
-      '<div class="info"><h3>'+esc(a.titre)+'</h3><div class="meta">'+
-        (a.categorie?'<span class="chip">'+esc(a.categorie)+'</span>':'')+
-        '<span>'+esc(fmtDate(a.date)||a.dateBrute||'Sans date')+'</span>'+
-        (a.modifiePar?'<span class="who">Par '+esc(a.modifiePar)+'</span>':'')+'</div></div>'+
-      '<div class="acts"><button type="button" data-ed="'+a.row+'">Modifier</button>'+(isPres()?'<button type="button" class="del" data-del="'+a.row+'">Supprimer</button>':'')+'</div></div>';
-  }).join('');
-}
-$('q').addEventListener('input',renderList);
-$('list').addEventListener('click',e=>{
-  const ed=e.target.closest('[data-ed]'),dl=e.target.closest('[data-del]');
-  if(ed) openEdit(items.find(a=>a.row===+ed.dataset.ed));
-  if(dl) openDel(items.find(a=>a.row===+dl.dataset.del));
-});
-
-/* ---------- Éditeur ---------- */
-function setPreview(url,local){
-  const src=local||imgSrc(url);
-  $('pv').innerHTML=src?'<img src="'+esc(src)+'" alt="Aperçu" onerror="this.parentNode.textContent=\'Aperçu indisponible\'">':'Aucune photo';
-  $('rmImg').hidden=!url;
-}
-function openEdit(a){
-  editing=a||null;
-  $('edTitle').textContent=a?'Modifier l\'actualité':'Nouvelle actualité';
-  $('fTitre').value=a?a.titre:'';
-  $('fDate').value=a&&a.date?a.date:today();
-  $('fCat').value=a?a.categorie:'';
-  $('fTxt').value=a?a.contenu:'';
-  $('fImg').value=a?a.image:'';
-  $('fSlug').value=a?a.slug:'';
-  $('cats').innerHTML=[...new Set(items.map(x=>x.categorie).filter(Boolean))].map(c=>'<option value="'+esc(c)+'">').join('');
-  $('edErr').textContent='';$('imgSt').textContent='La photo est réduite automatiquement avant l\'envoi.';
-  $('cnt').textContent=$('fTxt').value.length+' / 8000';
-  setPreview($('fImg').value);
-  $('editOv').hidden=false;lock(true);
-  setTimeout(()=>$('fTitre').focus(),60);
-}
-function closeEdit(force){
-  if(upBusy&&!force) return;
-  $('editOv').hidden=true;editing=null;if($('delOv').hidden) lock(false);
-}
-$('newBtn').addEventListener('click',()=>openEdit(null));
-$('edX').addEventListener('click',()=>closeEdit());
-$('edCancel').addEventListener('click',()=>closeEdit());
-$('fTxt').addEventListener('input',()=>{$('cnt').textContent=$('fTxt').value.length+' / 8000';});
-$('fImg').addEventListener('input',()=>setPreview($('fImg').value.trim()));
-$('rmImg').addEventListener('click',()=>{$('fImg').value='';setPreview('');$('imgSt').textContent='Photo retirée.';});
-$('pick').addEventListener('click',()=>$('file').click());
-
-async function toJpeg(file){
-  if(!/^image\//.test(file.type)) throw new Error('format');
-  let w,h,src;
-  try{const b=await createImageBitmap(file);w=b.width;h=b.height;src=b;}
-  catch(e){
-    src=await new Promise((ok,ko)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>ok(im);im.onerror=ko;im.src=fr.result;};fr.onerror=ko;fr.readAsDataURL(file);});
-    w=src.naturalWidth;h=src.naturalHeight;
-  }
-  const k=Math.min(1,1600/Math.max(w,h));
-  const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w*k));cv.height=Math.max(1,Math.round(h*k));
-  const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(src,0,0,cv.width,cv.height);
-  let q=.82,url=cv.toDataURL('image/jpeg',q);
-  while(url.length>3300000&&q>.4){q-=.1;url=cv.toDataURL('image/jpeg',q);}
-  if(url.length>3400000) throw new Error('taille');
-  return url;
-}
-$('file').addEventListener('change',async e=>{
-  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f) return;
-  upBusy=true;$('edSave').disabled=true;$('pick').disabled=true;$('edErr').textContent='';
-  $('imgSt').textContent='Préparation de la photo...';
-  try{
-    const dataUrl=await toJpeg(f);
-    setPreview('x',dataUrl);
-    $('imgSt').textContent='Envoi en cours...';
-    const r=await api('img_upload',{data:dataUrl.split(',')[1],name:f.name});
-    if(r&&r.ok){$('fImg').value=r.url;$('imgSt').textContent='Photo envoyée.';}
-    else{setPreview($('fImg').value.trim());$('imgSt').textContent='';$('edErr').textContent=MSG[r&&r.erreur]||MSG.serveur;}
-  }catch(err){
-    setPreview($('fImg').value.trim());$('imgSt').textContent='';
-    $('edErr').textContent=MSG[err&&err.message]||MSG.format;
-  }
-  upBusy=false;$('edSave').disabled=false;$('pick').disabled=false;
-});
-
-$('edSave').addEventListener('click',async()=>{
-  const item={
-    row:editing?editing.row:0,chk:editing?editing.titre:'',
-    titre:$('fTitre').value.trim(),date:$('fDate').value,contenu:$('fTxt').value.trim(),
-    image:$('fImg').value.trim(),categorie:$('fCat').value.trim(),slug:$('fSlug').value.trim()
-  };
-  if(item.titre.length<3) return fail('titre');
-  if(!item.date) return fail('date');
-  if(!item.contenu) return fail('contenu');
-  if(item.image&&!/^https:\/\/\S+$/.test(item.image)) return fail('image');
-  const b=$('edSave');b.disabled=true;b.textContent='Enregistrement...';$('edErr').textContent='';
-  const wasEdit=!!editing;
-  const r=await api('actu_save',{item});
-  b.disabled=false;b.textContent='Enregistrer';
-  if(r&&r.ok){closeEdit(true);toast(wasEdit?'Actualité modifiée.':'Actualité publiée.');loadList();return;}
-  if(r&&(r.erreur==='obsolete'||r.erreur==='introuvable')){closeEdit(true);toast(MSG[r.erreur],true);loadList();return;}
-  if(r&&r.erreur==='auth') return;
-  fail(r&&r.erreur);
-});
-function fail(k){$('edErr').textContent=MSG[k]||MSG.serveur;}
-
-/* ---------- Suppression ---------- */
-function openDel(a){
-  if(!a||!isPres()) return;deleting=a;
-  $('delTxt').textContent='« '+a.titre+' » sera supprimée du site. Cette action est définitive.';
-  $('delErr').textContent='';$('delOv').hidden=false;lock(true);
-}
-function closeDel(force){$('delOv').hidden=true;deleting=null;if($('editOv').hidden||force) lock(!$('editOv').hidden);}
-$('delX').addEventListener('click',()=>closeDel());
-$('delNo').addEventListener('click',()=>closeDel());
-$('delYes').addEventListener('click',async()=>{
-  if(!deleting) return;
-  const b=$('delYes');b.disabled=true;b.textContent='Suppression...';
-  const r=await api('actu_delete',{row:deleting.row,chk:deleting.titre});
-  b.disabled=false;b.textContent='Supprimer';
-  if(r&&r.ok){closeDel(true);toast('Actualité supprimée.');loadList();return;}
-  if(r&&(r.erreur==='obsolete'||r.erreur==='introuvable')){closeDel(true);toast(MSG[r.erreur],true);loadList();return;}
-  if(r&&r.erreur==='auth') return;
-  $('delErr').textContent=MSG[r&&r.erreur]||MSG.serveur;
-});
-
-/* ---------- Comptes (présidente) ---------- */
-async function loadAccs(){
-  $('accList').innerHTML='<div class="state"><div class="spin"></div>Chargement...</div>';
-  const r=await api('acc_list');
-  if(!r||!r.ok){
-    if(r&&r.erreur==='auth') return;
-    $('accList').innerHTML='<div class="state">'+esc(MSG[r&&r.erreur]||MSG.serveur)+'<br><button class="btn btn-b" id="retryA" type="button">Réessayer</button></div>';
-    $('retryA').addEventListener('click',loadAccs);return;
-  }
-  accs=r.items||[];renderAccs();
-}
-function renderAccs(){
-  $('accList').innerHTML=accs.map((a,i)=>{
-    const p=a.role==='presidente';
-    return '<div class="item" style="animation-delay:'+Math.min(i,8)*40+'ms">'+
-      '<div class="thumb">'+esc((a.nom||'?').charAt(0).toUpperCase())+'</div>'+
-      '<div class="info"><h3>'+esc(a.nom)+'</h3><div class="meta">'+
-        '<span class="chip'+(p?' b':'')+'">'+roleLbl(a.role)+'</span>'+
-        '<span>Identifiant : <b>'+esc(a.id)+'</b></span>'+
-        (a.temp?'<span class="chip o">Mot de passe provisoire non changé</span>':'')+'</div></div>'+
-      (p?'':'<div class="acts"><button type="button" data-rs="'+esc(a.id)+'">Réinitialiser</button><button type="button" class="del" data-rm="'+esc(a.id)+'">Retirer</button></div>')+'</div>';
-  }).join('')||'<div class="state">Aucun compte.</div>';
-}
-$('accList').addEventListener('click',e=>{
-  const rs=e.target.closest('[data-rs]'),rm=e.target.closest('[data-rm]');
-  if(rs) openRm('reset',accs.find(a=>a.id===rs.dataset.rs));
-  if(rm) openRm('remove',accs.find(a=>a.id===rm.dataset.rm));
-});
-function suggestId(nom){
-  let v=fold(nom).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,20).replace(/-+$/,'');
-  if(v&&!/^[a-z]/.test(v)) v='u'+v;
-  return v.slice(0,20);
-}
-$('newAcc').addEventListener('click',()=>{
-  $('aNom').value='';$('aId').value='';$('accErr').textContent='';idTouched=false;
-  $('accOv').hidden=false;relock();setTimeout(()=>$('aNom').focus(),60);
-});
-$('aNom').addEventListener('input',()=>{if(!idTouched) $('aId').value=suggestId($('aNom').value);});
-$('aId').addEventListener('input',()=>{idTouched=true;});
-function closeAcc(){$('accOv').hidden=true;relock();}
-$('accX').addEventListener('click',closeAcc);$('accNo').addEventListener('click',closeAcc);
-function showResult(r,titre){
-  $('resT').textContent=titre;
-  $('resTxt').textContent='Compte de '+r.nom+' - identifiant : '+r.id+'. Mot de passe provisoire :';
-  $('resPw').textContent=r.mdp;$('resCopy').textContent='Copier';
-  $('resOv').hidden=false;relock();
-}
-$('accYes').addEventListener('click',async()=>{
-  const nom=$('aNom').value.trim(),id=$('aId').value.trim().toLowerCase();
-  if(nom.length<2){$('accErr').textContent=MSG.nom;return;}
-  if(!/^[a-z][a-z0-9_-]{2,19}$/.test(id)){$('accErr').textContent=MSG.id;return;}
-  const b=$('accYes');b.disabled=true;b.textContent='Création...';$('accErr').textContent='';
-  const r=await api('acc_create',{nom:nom,id:id});
-  b.disabled=false;b.textContent='Créer le compte';
-  if(r&&r.ok){closeAcc();showResult(r,'Compte créé');loadAccs();return;}
-  if(r&&r.erreur==='auth') return;
-  $('accErr').textContent=MSG[r&&r.erreur]||MSG.serveur;
-});
-$('resCopy').addEventListener('click',async()=>{
-  const t=$('resPw').textContent;
-  try{await navigator.clipboard.writeText(t);$('resCopy').textContent='Copié';}
-  catch(e){const rg=document.createRange();rg.selectNodeContents($('resPw'));const sl=getSelection();sl.removeAllRanges();sl.addRange(rg);$('resCopy').textContent='Sélectionné';}
-});
-$('resOk').addEventListener('click',()=>{$('resPw').textContent='';$('resOv').hidden=true;relock();});
-
-function openRm(kind,a){
-  if(!a) return;accTarget={kind:kind,a:a};
-  const rem=kind==='remove';
-  $('rmT').textContent=rem?'Retirer ce compte ?':'Réinitialiser le mot de passe ?';
-  $('rmTxt').textContent=rem?a.nom+' (identifiant : '+a.id+') n\'aura plus accès à l\'espace admin. Ce qui a été publié reste sur le site.'
-    :'Un nouveau mot de passe provisoire sera créé pour '+a.nom+'. L\'ancien mot de passe ne marchera plus et la personne sera déconnectée.';
-  $('rmYes').textContent=rem?'Retirer':'Réinitialiser';$('rmErr').textContent='';
-  $('rmOv').hidden=false;relock();
-}
-function closeRm(){$('rmOv').hidden=true;accTarget=null;relock();}
-$('rmX').addEventListener('click',closeRm);$('rmNo').addEventListener('click',closeRm);
-$('rmYes').addEventListener('click',async()=>{
-  if(!accTarget) return;
-  const t=accTarget,b=$('rmYes'),label=b.textContent;b.disabled=true;b.textContent='...';
-  const r=await api(t.kind==='remove'?'acc_remove':'acc_reset',{id:t.a.id});
-  b.disabled=false;b.textContent=label;
-  if(r&&r.ok){closeRm();if(t.kind==='remove') toast('Compte retiré.'); else showResult(r,'Mot de passe réinitialisé');loadAccs();return;}
-  if(r&&r.erreur==='auth') return;
-  if(r&&r.erreur==='introuvable'){closeRm();toast(MSG.introuvable,true);loadAccs();return;}
-  $('rmErr').textContent=MSG[r&&r.erreur]||MSG.serveur;
-});
-
-document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape') return;
-  if(!$('rmOv').hidden) closeRm();
-  else if(!$('accOv').hidden) closeAcc();
-  else if(!$('pwOv').hidden) closePw();
-  else if(!$('delOv').hidden) closeDel();
-  else if(!$('editOv').hidden) closeEdit();
-});
-
-/* ---------- Démarrage ---------- */
-if(token) boot();
-</script>
-<script>
-(function(){
-let cle='',photos=[],busy=false;
-const err=k=>{$('gErr').textContent=k==='existe'?'Un album porte déjà ce titre : ouvrez-le pour y ajouter des photos.':k==='image'?'Ajoutez au moins une photo.':(MSG[k]||MSG.serveur);};
-const mk=(t,p)=>Object.assign(document.createElement(t),p||{});
-const close=()=>{if(busy)return;$('galOv').hidden=true;relock();};
-async function load(){
-  const box=$('gList');box.textContent='Chargement...';
-  const r=await api('gal_list');
-  if(!r||!r.ok){box.textContent=MSG[r&&r.erreur]||MSG.serveur;return;}
-  const m=new Map();r.items.forEach(p=>{if(!m.has(p.cle))m.set(p.cle,[]);m.get(p.cle).push(p);});
-  box.textContent=m.size?'':'Aucun album pour le moment.';
-  [...m.values()].sort((x,y)=>y[0].date.localeCompare(x[0].date)).forEach(l=>{
-    const b=mk('button',{type:'button',className:'btn',onclick:()=>open(l)});
-    b.style.cssText='display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-bottom:8px';
-    const im=mk('img',{src:imgSrc(l[0].image),alt:''});im.style.cssText='width:64px;height:48px;object-fit:cover;border-radius:6px';
-    b.append(im,mk('span',{textContent:l[0].titre+' - '+l.length+' photo(s)'}));box.append(b);
-  });
-}
-function draw(){
-  const box=$('gPh');box.textContent='';
-  photos.forEach((p,i)=>{
-    const d=mk('div');d.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:8px';
-    const im=mk('img',{src:imgSrc(p.image),alt:''});im.style.cssText='width:64px;height:48px;object-fit:cover;border-radius:6px';
-    const t=mk('input',{type:'text',placeholder:'Légende (facultatif)',value:p.legende||'',maxLength:200,oninput:()=>{p.legende=t.value;}});t.style.flex='1';
-    d.append(im,t);
-    if(p.neuf||isPres()) d.append(mk('button',{type:'button',className:'btn',textContent:'Retirer',onclick:()=>{photos.splice(i,1);draw();}}));
-    box.append(d);
-  });
-}
-function open(l){
-  const a=l?l[0]:null;cle=a?a.cle:'';photos=l?l.map(p=>({image:p.image,legende:p.legende})):[];
-  $('gH').textContent=a?'Modifier l\'album':'Nouvel album';
-  $('gTitre').value=a?a.titre:'';$('gDate').value=a&&a.date?a.date:today();$('gCat').value=a?a.categorie:'';
-  $('gDel').hidden=!(a&&isPres());delete $('gDel').dataset.sur;$('gDel').textContent='Supprimer l\'album';$('gErr').textContent='';draw();$('galOv').hidden=false;relock();
-}
-function lockBtns(v){busy=v;$('gSave').disabled=$('gDel').disabled=$('gFiles').disabled=v;}
-$('gFiles').onchange=async e=>{
-  const fs=[...e.target.files];e.target.value='';lockBtns(true);
-  for(let i=0;i<fs.length;i++){
-    $('gErr').textContent='Envoi de la photo '+(i+1)+' / '+fs.length+'...';
-    try{const u=await toJpeg(fs[i]);const r=await api('img_upload',{data:u.split(',')[1]});
-      if(!r||!r.ok){err(r&&r.erreur);break;}
-      photos.push({image:r.url,legende:'',neuf:true});draw();$('gErr').textContent='';
-    }catch(x){err(x.message);break;}
-  }
-  lockBtns(false);
-};
-async function send(action,data){
-  lockBtns(true);const r=await api(action,data);lockBtns(false);
-  if(r&&r.ok){close();toast('Galerie mise à jour');load();}else err(r&&r.erreur);
-}
-$('gSave').onclick=()=>send('gal_save',{cle:cle,titre:$('gTitre').value.trim(),date:$('gDate').value,categorie:$('gCat').value.trim(),photos:photos.map(p=>({image:p.image,legende:p.legende}))});
-$('gDel').onclick=()=>{if($('gDel').dataset.sur){delete $('gDel').dataset.sur;$('gDel').textContent='Supprimer l\'album';send('gal_delete',{cle:cle});}else{$('gDel').dataset.sur=1;$('gDel').textContent='Confirmer la suppression';}};
-$('gNew').onclick=()=>open(null);$('gX').onclick=close;
-$('tabGal').onclick=()=>{showTab('galerie');load();};
-})();
-</script>
-<script>
-(function(){
-const K=['nom','poste','categorie','bio'];
-let cur=null,photo='',busy=false,sur=false;
-const mk=(t,p)=>Object.assign(document.createElement(t),p||{});
-const msg=r=>MSG[r&&r.erreur]||MSG.serveur;
-const wait=v=>{busy=v;$('eSave').disabled=$('eDel').disabled=$('eFile').disabled=v;};
-const close=()=>{if(!busy){$('eqOv').hidden=true;relock();}};
-async function list(action,box,show){
-  box.textContent='Chargement...';
-  const r=await api(action);
-  if(!r||!r.ok){box.textContent=msg(r);return;}
-  box.textContent=r.items.length?'':'Rien pour le moment.';
-  r.items.forEach(x=>box.append(show(x)));
-}
-const team=()=>list('eq_list',$('eList'),m=>{
-  const b=mk('button',{type:'button',className:'btn',textContent:m.nom+' - '+m.poste+(m.masquer?' (masqué)':''),onclick:()=>open(m)});
-  b.style.cssText='display:block;width:100%;text-align:left;margin-bottom:8px';return b;
-});
-function open(m){
-  cur=m;photo=m?m.photo:'';sur=false;
-  K.forEach(k=>{$('e'+k).value=m?m[k]:'';});
-  $('emasquer').checked=!!(m&&m.masquer);$('ePh').textContent=photo?'Photo enregistrée':'Aucune photo';
-  $('eDel').hidden=!(m&&isPres());$('eDel').textContent='Supprimer';$('eErr').textContent='';
-  $('eqOv').hidden=false;relock();
-}
-async function send(action,data){
-  wait(true);const r=await api(action,data);wait(false);
-  if(r&&r.ok){close();toast('Équipe mise à jour');team();}else $('eErr').textContent=msg(r);
-}
-$('eFile').onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f) return;
-  wait(true);$('ePh').textContent='Envoi de la photo...';
-  try{const u=await toJpeg(f);const r=await api('img_upload',{data:u.split(',')[1]});
-    if(r&&r.ok){photo=r.url;$('ePh').textContent='Nouvelle photo prête';}else $('ePh').textContent=msg(r);
-  }catch(x){$('ePh').textContent=MSG[x.message]||MSG.serveur;}
-  wait(false);
-};
-$('eSave').onclick=()=>{const it={row:cur?cur.row:0,chk:cur?cur.nom:'',photo:photo,masquer:$('emasquer').checked};K.forEach(k=>{it[k]=$('e'+k).value.trim();});send('eq_save',{item:it});};
-$('eDel').onclick=()=>{if(sur) send('eq_delete',{row:cur.row,chk:cur.nom});else{sur=true;$('eDel').textContent='Confirmer la suppression';}};
-const mails=()=>list('msg_list',$('mList'),m=>{
-  const d=mk('details');d.style.cssText='border:1px solid #ddd;border-radius:10px;padding:12px;margin-bottom:8px';
-  const fait=m.statut==='Traité';
-  d.append(mk('summary',{textContent:(fait?'':'● ')+m.nom+' - '+m.objet+' - '+m.date}));
-  const t=mk('p',{textContent:['Contact : '+m.contact,m.details,m.message].filter(Boolean).join('\n\n')});t.style.whiteSpace='pre-wrap';
-  d.append(t);
-  const act=async(a,extra)=>{const r=await api(a,Object.assign({row:m.row,ref:m.ref},extra));if(r&&r.ok) mails();else toast(msg(r),true);};
-  d.append(mk('button',{type:'button',className:'btn',textContent:fait?'Remettre en nouveau':'Marquer traité',onclick:()=>act('msg_statut',{traite:!fait})}));
-  if(isPres()){const s=mk('button',{type:'button',className:'btn',textContent:'Supprimer',onclick:()=>{if(s.dataset.sur) act('msg_delete');else{s.dataset.sur=1;s.textContent='Confirmer';}}});d.append(s);}
-  return d;
-});
-$('eNew').onclick=()=>open(null);$('eX').onclick=close;
-$('tabEq').onclick=()=>{showTab('Eq');team();};
-$('tabMsg').onclick=()=>{showTab('Msg');mails();};
-})();
-</script>
+<script src="admin.js"></script>
 </body>
 </html>
