@@ -232,14 +232,20 @@ function setAdminPassword() {
   p.setProperty('ADMIN_SALT', salt);
   p.setProperty('ADMIN_HASH', hash_(salt, pw));
   p.setProperty('TOKEN_SECRET', Utilities.getUuid() + Utilities.getUuid());  /* déconnecte les sessions en cours */
-  CacheService.getScriptCache().remove('fails');
+  CacheService.getScriptCache().remove('f_admin');
   Logger.log('Mot de passe admin enregistré. Efface-le maintenant de NEW_ADMIN_PASSWORD.');
 }
 
 function handleAdmin_(d) {
   var action = String(d.action || '');
   if (action === 'login') return login_(d);
-  if (!checkToken_(d.token)) return json_({ ok: false, error: 'auth' });
+  var ses = checkToken_(d.token);
+  if (!ses) return json_({ ok: false, error: 'auth' });
+  /* Suppressions et gestion des comptes : administrateur principal uniquement */
+  if ((/_delete$/.test(action) || /^user_/.test(action)) && !ses.admin) return json_({ ok: false, error: 'forbidden' });
+  if (action === 'user_list') return json_({ ok: true, items: listUsers_() });
+  if (action === 'user_add') return json_(userAdd_(d));
+  if (action === 'user_toggle' || action === 'user_pass' || action === 'user_delete') return json_(userEdit_(action, d));
 
   if (action === 'news_list') {
     return json_({ ok: true, items: readNews_().map(adminItem_) });
@@ -261,24 +267,78 @@ function handleAdmin_(d) {
   if (action === 'msg_list') return json_({ ok: true, items: listMsgs_() });
   if (action === 'inscr_status') return json_(setStatus_(SHEET_NAME, 14, d));
   if (action === 'msg_status') return json_(setStatus_(CONTACT_SHEET, 7, d));
+  if (action === 'msg_delete') return json_(msgDelete_(d));
+  if (action === 'inscr_delete') return json_(inscrDelete_(d));
   if (action === 'gal_list') return json_({ ok: true, items: readGal_() });
   if (action === 'gal_add') return json_(galAdd_(d));
   if (action === 'gal_delete') return json_(galDelete_(d));
   return json_({ ok: false, error: 'unknown' });
 }
 
-function login_(d) {
-  var cache = CacheService.getScriptCache();
-  var fails = parseInt(cache.get('fails') || '0', 10);
-  if (fails >= 5) return json_({ ok: false, error: 'locked' });   /* 5 échecs = blocage 15 minutes */
-  var p = PropertiesService.getScriptProperties();
-  var salt = p.getProperty('ADMIN_SALT'), stored = p.getProperty('ADMIN_HASH');
-  if (!salt || !stored) return json_({ ok: false, error: 'nosetup' });
-  if (same_(hash_(salt, String(d.password || '')), stored)) {
-    cache.remove('fails');
-    return json_({ ok: true, token: makeToken_() });
+/* Comptes : "admin" (mot de passe de setAdminPassword) + comptes secondaires stockés avec empreinte du mot de passe */
+var USER_RE = /^[a-z0-9._-]{3,20}$/;
+var MAX_USERS = 20;
+
+function users_() {
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty('USERS') || '{}');
+}
+function saveUsers_(u) {
+  PropertiesService.getScriptProperties().setProperty('USERS', JSON.stringify(u));
+}
+function has_(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function userId_(v) { return String(v || '').trim().toLowerCase(); }
+function listUsers_() {
+  var u = users_();
+  return Object.keys(u).sort().map(function (k) { return { user: k, name: u[k].name, active: u[k].active }; });
+}
+function userAdd_(d) {
+  var id = userId_(d.user), pw = String(d.password || ''), u = users_();
+  if (!USER_RE.test(id) || id === 'admin') return { ok: false, error: 'user' };
+  if (has_(u, id)) return { ok: false, error: 'exists' };
+  if (pw.length < 10) return { ok: false, error: 'short' };
+  if (Object.keys(u).length >= MAX_USERS) return { ok: false, error: 'full' };
+  var salt = Utilities.getUuid();
+  u[id] = { name: clean_(d.name, 60) || id, salt: salt, hash: hash_(salt, pw), active: true, v: Utilities.getUuid().slice(0, 8) };
+  saveUsers_(u);
+  return { ok: true };
+}
+function userEdit_(action, d) {
+  var id = userId_(d.user), u = users_();
+  if (!has_(u, id)) return { ok: false, error: 'notfound' };
+  if (action === 'user_delete') delete u[id];
+  if (action === 'user_toggle') u[id].active = d.active === true;
+  if (action === 'user_pass') {
+    var pw = String(d.password || '');
+    if (pw.length < 10) return { ok: false, error: 'short' };
+    u[id].salt = Utilities.getUuid();
+    u[id].hash = hash_(u[id].salt, pw);
+    u[id].v = Utilities.getUuid().slice(0, 8);   /* déconnecte ce compte */
+    CacheService.getScriptCache().remove('f_' + id);
   }
-  cache.put('fails', String(fails + 1), 900);
+  saveUsers_(u);
+  return { ok: true };
+}
+
+function login_(d) {
+  var id = userId_(d.user) || 'admin';
+  if (!USER_RE.test(id)) return json_({ ok: false, error: 'badpass' });
+  var cache = CacheService.getScriptCache();
+  var fails = parseInt(cache.get('f_' + id) || '0', 10);
+  if (fails >= 5) return json_({ ok: false, error: 'locked' });   /* 5 échecs = blocage 15 minutes pour ce compte */
+  var p = PropertiesService.getScriptProperties();
+  var salt, stored, version = '0';
+  if (id === 'admin') {
+    salt = p.getProperty('ADMIN_SALT'); stored = p.getProperty('ADMIN_HASH');
+    if (!salt || !stored) return json_({ ok: false, error: 'nosetup' });
+  } else {
+    var u = users_();
+    if (has_(u, id) && u[id].active) { salt = u[id].salt; stored = u[id].hash; version = u[id].v; }
+  }
+  if (stored && same_(hash_(salt, String(d.password || '')), stored)) {
+    cache.remove('f_' + id);
+    return json_({ ok: true, token: makeToken_(id, version), admin: id === 'admin' });
+  }
+  cache.put('f_' + id, String(fails + 1), 900);
   Utilities.sleep(800);
   return json_({ ok: false, error: 'badpass' });
 }
@@ -300,16 +360,21 @@ function sign_(payload) {
   var secret = PropertiesService.getScriptProperties().getProperty('TOKEN_SECRET') || '';
   return hex_(Utilities.computeHmacSha256Signature(payload, secret));
 }
-function makeToken_() {
-  var exp = String(Date.now() + SESSION_MS);
-  return exp + '.' + sign_(exp);
+/* Jeton : expiration ~ identifiant en base64 ~ version ~ signature */
+function makeToken_(id, version) {
+  var payload = [Date.now() + SESSION_MS, Utilities.base64EncodeWebSafe(id), version].join('~');
+  return payload + '~' + sign_(payload);
 }
 function checkToken_(t) {
-  var parts = String(t || '').split('.');
-  if (parts.length !== 2 || !/^\d+$/.test(parts[0])) return false;
-  if (parseInt(parts[0], 10) < Date.now()) return false;
-  if (!PropertiesService.getScriptProperties().getProperty('TOKEN_SECRET')) return false;
-  return same_(sign_(parts[0]), parts[1]);
+  var p = String(t || '').split('~');
+  if (p.length !== 4 || !/^\d+$/.test(p[0]) || parseInt(p[0], 10) < Date.now()) return null;
+  if (!PropertiesService.getScriptProperties().getProperty('TOKEN_SECRET')) return null;
+  if (!same_(sign_(p.slice(0, 3).join('~')), p[3])) return null;
+  var id = Utilities.newBlob(Utilities.base64DecodeWebSafe(p[1])).getDataAsString();
+  if (id === 'admin') return { user: id, admin: true };
+  var u = users_();
+  if (!has_(u, id) || !u[id].active || u[id].v !== p[2]) return null;
+  return { user: id, admin: false };
 }
 
 function newsSheet_() {
@@ -417,6 +482,26 @@ function setStatus_(sheetName, col, d) {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
   if (!statut || !sh || !(row >= 2) || row > sh.getLastRow()) return { ok: false, error: 'bad' };
   sh.getRange(row, col).setValue(statut);
+  return { ok: true };
+}
+
+/* Supprime un message. On vérifie que la ligne contient toujours le même message (la liste affichée peut être ancienne). */
+function msgDelete_(d) {
+  var found = listMsgs_().filter(function (m) {
+    return m.row === parseInt(d.row, 10) && m.date === d.date && m.contact === d.contact && m.message === d.message;
+  })[0];
+  if (!found) return { ok: false, error: 'stale' };
+  SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONTACT_SHEET).deleteRow(found.row);
+  return { ok: true };
+}
+
+/* Supprime une inscription, avec la même vérification que pour les messages */
+function inscrDelete_(d) {
+  var found = listInscr_().filter(function (x) {
+    return x.row === parseInt(d.row, 10) && x.date === d.date && x.nom === d.nom && x.prenom === d.prenom;
+  })[0];
+  if (!found) return { ok: false, error: 'stale' };
+  SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME).deleteRow(found.row);
   return { ok: true };
 }
 

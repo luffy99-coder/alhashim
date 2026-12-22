@@ -8,10 +8,13 @@
 <meta name="theme-color" content="#0B1F4D">
 <title>Administration - AL HASHIM</title>
 <link rel="icon" href="logo.jpg">
+<link rel="manifest" href="admin.webmanifest">
+<link rel="apple-touch-icon" href="admin-icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600&family=Cormorant+Garamond:wght@600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<style>.ad-editor .danger, .ad-editor .ad-gdel { display: none !important; }</style>
 </head>
 <body class="ad">
 
@@ -31,6 +34,7 @@
     <h1>Connexion</h1>
     <p class="ad-muted">Espace réservé à l'équipe du centre.</p>
     <form id="adLoginForm" novalidate>
+      <div class="fld"><label for="adUser">Identifiant <span class="opt">(vide = administrateur)</span></label><input id="adUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20"></div>
       <div class="fld"><label for="adPass">Mot de passe</label><input id="adPass" type="password" autocomplete="current-password" required></div>
       <div class="ins-err" id="adLoginErr" role="alert"></div>
       <button type="submit" class="btn btn-royal" id="adLoginBtn">Se connecter</button>
@@ -44,6 +48,7 @@
       <button type="button" data-tab="gal">Galerie</button>
       <button type="button" data-tab="ins">Inscriptions <span class="ad-n" id="adNIns" hidden></span></button>
       <button type="button" data-tab="msg">Messages <span class="ad-n" id="adNMsg" hidden></span></button>
+      <button type="button" data-tab="usr" id="adTabUsers" hidden>Comptes</button>
     </nav>
 
     <div id="adListView">
@@ -103,6 +108,19 @@
       <div class="ad-fil" id="adMsgFilters"><button type="button" class="on" data-f="all">Tous</button><button type="button" data-f="Nouveau">Nouveaux</button><button type="button" data-f="Traité">Traités</button></div>
       <p class="ad-muted" id="adMsgState">Chargement...</p>
       <div class="ad-list" id="adMsgList"></div>
+    </div>
+    <div id="adUsrView" hidden>
+      <div class="ad-bar"><h2>Comptes</h2></div>
+      <form class="ad-card" id="adUsrForm" novalidate>
+        <div class="fgrid">
+          <div class="fld"><label for="u_name">Nom de la personne</label><input id="u_name" name="name" maxlength="60"></div>
+          <div class="fld"><label for="u_user">Identifiant</label><input id="u_user" name="user" maxlength="20" autocapitalize="none" autocomplete="off"></div>
+          <div class="fld full"><label for="u_pass">Mot de passe (10 caractères minimum)</label><input id="u_pass" name="password" type="password" autocomplete="new-password"></div>
+        </div>
+        <div class="ad-form-actions"><button type="submit" class="btn btn-royal">Créer le compte</button></div>
+      </form>
+      <p class="ad-muted" id="adUsrState">Chargement...</p>
+      <div class="ad-list" id="adUsrList"></div>
     </div>
   </section>
 </main>

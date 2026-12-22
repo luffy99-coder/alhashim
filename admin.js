@@ -108,7 +108,14 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     $('adPass').value = '';
     if (msg) { loginErr.textContent = msg; loginErr.classList.add('show'); }
   }
+  function applyRole() {
+    var admin = true;
+    try { admin = sessionStorage.getItem(TOKEN_KEY + '_role') !== 'editor'; } catch (e) {}
+    document.body.classList.toggle('ad-editor', !admin);
+    $('adTabUsers').hidden = !admin;
+  }
   function enter() {
+    applyRole();
     show('panel');
     showTab('news');
     loadRecs('ins', true);
@@ -121,15 +128,15 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     var pw = $('adPass').value;
     if (!pw) { loginErr.textContent = 'Entre le mot de passe.'; loginErr.classList.add('show'); return; }
     loginBtn.disabled = true; loginBtn.textContent = 'Connexion...';
-    api('login', { password: pw }).then(function (j) {
+    api('login', { user: $('adUser').value.trim(), password: pw }).then(function (j) {
       if (j.ok) {
         token = j.token;
-        try { sessionStorage.setItem(TOKEN_KEY, token); } catch (x) {}
+        try { sessionStorage.setItem(TOKEN_KEY, token); sessionStorage.setItem(TOKEN_KEY + '_role', j.admin === false ? 'editor' : 'admin'); } catch (x) {}
         $('adPass').value = '';
         enter();
         return;
       }
-      var m = { badpass: 'Mot de passe incorrect.', locked: 'Trop d\'essais. Réessaie dans 15 minutes.', nosetup: 'Le mot de passe n\'est pas encore configuré dans le script.' };
+      var m = { badpass: 'Identifiant ou mot de passe incorrect.', locked: 'Trop d\'essais. Réessaie dans 15 minutes.', nosetup: 'Le mot de passe n\'est pas encore configuré dans le script.' };
       loginErr.textContent = m[j.error] || 'Connexion impossible.';
       loginErr.classList.add('show');
     }).catch(function () {
@@ -298,6 +305,7 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     if (action === 'inscr_status') { setSt(demoIns); return true; }
     if (action === 'msg_status') { setSt(demoMsg); return true; }
     if (action === 'msg_delete') { demoMsg = demoMsg.filter(function (x) { return x.row !== d.row; }); resolve({ ok: true }); return true; }
+    if (action === 'inscr_delete') { demoIns = demoIns.filter(function (x) { return x.row !== d.row; }); resolve({ ok: true }); return true; }
     if (action === 'gal_list') { resolve({ ok: true, items: demoGal.slice() }); return true; }
     if (action === 'gal_add') { demoGal.unshift({ id: 'g' + Date.now() + Math.random(), date: today(), fileId: '', nom: d.name, dataUrl: 'data:image/jpeg;base64,' + d.data }); resolve({ ok: true }); return true; }
     if (action === 'gal_delete') { demoGal = demoGal.filter(function (x) { return x.id !== d.id; }); resolve({ ok: true }); return true; }
@@ -306,7 +314,7 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
 
   /* ---------- Onglets ---------- */
   var tabBtns = document.querySelectorAll('.ad-tabs button');
-  var VIEWS = { news: 'adListView', gal: 'adGalView', ins: 'adInsView', msg: 'adMsgView' };
+  var VIEWS = { news: 'adListView', gal: 'adGalView', ins: 'adInsView', msg: 'adMsgView', usr: 'adUsrView' };
   function showTab(name) {
     tabBtns.forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === name); });
     Object.keys(VIEWS).forEach(function (k) { $(VIEWS[k]).hidden = k !== name; });
@@ -314,6 +322,7 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     window.scrollTo(0, 0);
     if (name === 'news') loadList();
     else if (name === 'gal') loadGal();
+    else if (name === 'usr') loadUsers();
     else loadRecs(name);
   }
   tabBtns.forEach(function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); }); });
@@ -380,17 +389,18 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     if (kind === 'ins') contactLinks(act, it.tel, it.wa, it.email);
     else if (isMail(it.contact)) contactLinks(act, '', '', it.contact);
     else contactLinks(act, it.contact, '', '');
-    if (kind === 'msg') {
+    if (kind === 'msg' || kind === 'ins') {
       var bx = el('button', 'ad-btn danger', 'Supprimer'); bx.type = 'button';
       bx.addEventListener('click', function () {
-        if (!window.confirm('Supprimer définitivement ce message ?\n\nDe : ' + it.nom)) return;
+        var ins = kind === 'ins';
+        if (!window.confirm(ins ? 'Supprimer définitivement cette inscription ?\n\n' + it.nom + ' ' + it.prenom : 'Supprimer définitivement ce message ?\n\nDe : ' + it.nom)) return;
         bx.disabled = true;
-        api('msg_delete', { row: it.row, date: it.date, contact: it.contact, message: it.message }).then(function (j) {
+        api(ins ? 'inscr_delete' : 'msg_delete', { row: it.row, date: it.date, nom: it.nom, prenom: it.prenom, contact: it.contact, message: it.message }).then(function (j) {
           if (j.error === 'unknown') { say('Mets à jour le script (nouvelle version).', true); bx.disabled = false; return; }
           if (j.error === 'stale') say('La liste avait changé, elle est rechargée. Recommence.', true);
           else if (!j.ok) throw new Error('del');
-          else say('Message supprimé.');
-          loadRecs('msg');   /* les numéros de ligne ont changé : on recharge */
+          else say(ins ? 'Inscription supprimée.' : 'Message supprimé.');
+          loadRecs(kind);   /* les numéros de ligne ont changé : on recharge */
         }).catch(function (e) { if (!e || e.message !== 'auth') { say('Suppression impossible. Réessaie.', true); bx.disabled = false; } });
       });
       act.appendChild(bx);
@@ -430,6 +440,59 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
       renderRecs(kind);
     });
   });
+
+  /* ---------- Comptes (admin principal) ---------- */
+  var USR_ERR = { user: 'Identifiant : 3 à 20 caractères (lettres sans accent, chiffres, . _ -), différent de "admin".', exists: 'Cet identifiant existe déjà.', short: 'Mot de passe : 10 caractères minimum.', full: '20 comptes maximum.', forbidden: 'Réservé à l\'administrateur.', unknown: 'Mets à jour le script (nouvelle version).' };
+  function userCall(action, data, ok) {
+    return api(action, data).then(function (j) {
+      if (!j.ok) { say(USR_ERR[j.error] || 'Action impossible.', true); return false; }
+      say(ok); loadUsers(); return true;
+    }).catch(function (e) { if (!e || e.message !== 'auth') say('Action impossible. Réessaie.', true); return false; });
+  }
+  function userBtn(box, txt, cls, fn) {
+    var b = el('button', 'ad-btn' + (cls ? ' ' + cls : ''), txt); b.type = 'button';
+    b.addEventListener('click', fn); box.appendChild(b);
+  }
+  function renderUsers(list) {
+    var box = $('adUsrList'); box.textContent = '';
+    $('adUsrState').hidden = list.length > 0;
+    $('adUsrState').textContent = 'Aucun compte secondaire pour le moment.';
+    list.forEach(function (u) {
+      var c = el('article', 'ad-rec' + (u.active ? '' : ' done'));
+      var h = el('div', 'ad-rec-h');
+      h.appendChild(el('h3', null, u.name));
+      h.appendChild(badge(u.active ? 'Actif' : 'Désactivé', u.active ? 'ok' : 'gold'));
+      c.appendChild(h);
+      c.appendChild(el('div', 'ad-meta', 'Identifiant : ' + u.user));
+      var act = el('div', 'ad-actions left');
+      userBtn(act, u.active ? 'Désactiver' : 'Réactiver', '', function () {
+        userCall('user_toggle', { user: u.user, active: !u.active }, 'Compte mis à jour.');
+      });
+      userBtn(act, 'Nouveau mot de passe', '', function () {
+        var pw = window.prompt('Nouveau mot de passe pour ' + u.user + ' (10 caractères minimum) :');
+        if (pw) userCall('user_pass', { user: u.user, password: pw }, 'Mot de passe changé.');
+      });
+      userBtn(act, 'Supprimer', 'danger', function () {
+        if (window.confirm('Supprimer le compte ' + u.user + ' ?')) userCall('user_delete', { user: u.user }, 'Compte supprimé.');
+      });
+      c.appendChild(act); box.appendChild(c);
+    });
+  }
+  function loadUsers() {
+    var st = $('adUsrState'); st.hidden = false; st.textContent = 'Chargement...';
+    return api('user_list').then(function (j) {
+      if (!j.ok) { st.textContent = USR_ERR[j.error] || 'Impossible de charger.'; return; }
+      renderUsers(j.items || []);
+    }).catch(function (e) { if (!e || e.message !== 'auth') st.textContent = 'Impossible de charger. Réessaie.'; });
+  }
+  $('adUsrForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target;
+    userCall('user_add', { name: f.elements.name.value, user: f.elements.user.value, password: f.elements.password.value }, 'Compte créé.')
+      .then(function (ok) { if (ok) f.reset(); });
+  });
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' }).catch(function () {});
 
   /* ---------- Galerie ---------- */
   var galGrid = $('adGalGrid'), galState = $('adGalState'), galProg = $('adGalProg'), fileInput = $('adFile');
