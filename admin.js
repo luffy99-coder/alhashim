@@ -297,6 +297,7 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     if (action === 'msg_list') { resolve({ ok: true, items: JSON.parse(JSON.stringify(demoMsg)) }); return true; }
     if (action === 'inscr_status') { setSt(demoIns); return true; }
     if (action === 'msg_status') { setSt(demoMsg); return true; }
+    if (action === 'msg_delete') { demoMsg = demoMsg.filter(function (x) { return x.row !== d.row; }); resolve({ ok: true }); return true; }
     if (action === 'gal_list') { resolve({ ok: true, items: demoGal.slice() }); return true; }
     if (action === 'gal_add') { demoGal.unshift({ id: 'g' + Date.now() + Math.random(), date: today(), fileId: '', nom: d.name, dataUrl: 'data:image/jpeg;base64,' + d.data }); resolve({ ok: true }); return true; }
     if (action === 'gal_delete') { demoGal = demoGal.filter(function (x) { return x.id !== d.id; }); resolve({ ok: true }); return true; }
@@ -379,6 +380,21 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     if (kind === 'ins') contactLinks(act, it.tel, it.wa, it.email);
     else if (isMail(it.contact)) contactLinks(act, '', '', it.contact);
     else contactLinks(act, it.contact, '', '');
+    if (kind === 'msg') {
+      var bx = el('button', 'ad-btn danger', 'Supprimer'); bx.type = 'button';
+      bx.addEventListener('click', function () {
+        if (!window.confirm('Supprimer définitivement ce message ?\n\nDe : ' + it.nom)) return;
+        bx.disabled = true;
+        api('msg_delete', { row: it.row, date: it.date, contact: it.contact, message: it.message }).then(function (j) {
+          if (j.error === 'unknown') { say('Mets à jour le script (nouvelle version).', true); bx.disabled = false; return; }
+          if (j.error === 'stale') say('La liste avait changé, elle est rechargée. Recommence.', true);
+          else if (!j.ok) throw new Error('del');
+          else say('Message supprimé.');
+          loadRecs('msg');   /* les numéros de ligne ont changé : on recharge */
+        }).catch(function (e) { if (!e || e.message !== 'auth') { say('Suppression impossible. Réessaie.', true); bx.disabled = false; } });
+      });
+      act.appendChild(bx);
+    }
     c.appendChild(act);
     return c;
   }
