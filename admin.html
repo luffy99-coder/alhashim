@@ -1,114 +1,534 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0B1F4D">
-<title>Administration - AL HASHIM</title>
-<link rel="icon" href="logo.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600&family=Cormorant+Garamond:wght@600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-</head>
-<body class="ad">
+/* AL-HASHIM - admin.js : page d'administration (étape 1 : connexion + actualités)
 
-<header class="ad-top">
-  <div class="ad-in">
-    <a class="ad-brand" href="index.html" title="Voir le site"><img src="logo.jpg" alt="" width="34" height="34"><span>AL HASHIM <small>Administration</small></span></a>
-    <button type="button" class="ad-btn light" id="adLogout" hidden>Se déconnecter</button>
-  </div>
-</header>
+   URL de l'application Web Google Apps Script (finit par /exec), la même que pour inscription.js et contact.js.
+   Tant qu'elle n'est pas renseignée, la page tourne en MODE DEMO (données fictives, mot de passe : demo). */
+var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5uRpZ01DM87MVAgAXaRM9T92Gc_2X5qoTMHIpTCpMuBTEhrRMT0lM-KA/exec";
 
-<div class="ad-demo" id="adDemo" hidden>MODE DÉMO : les données sont fictives et ne sont pas enregistrées. Mot de passe de démonstration : <b>demo</b></div>
+(function () {
+  'use strict';
 
-<main class="ad-wrap">
+  var DEMO = !/^https:\/\//i.test(ALH_ADMIN_ENDPOINT);
+  var TOKEN_KEY = 'alh_admin_tok';
+  var ICONS = { annonces: '📢', evenements: '🎉', vie: '🏫' };
+  var CATS = { annonces: 'Annonces', evenements: 'Événements', vie: 'Vie du centre' };
 
-  <!-- Connexion -->
-  <section class="ad-card ad-login" id="adLogin">
-    <h1>Connexion</h1>
-    <p class="ad-muted">Espace réservé à l'équipe du centre.</p>
-    <form id="adLoginForm" novalidate>
-      <div class="fld"><label for="adPass">Mot de passe</label><input id="adPass" type="password" autocomplete="current-password" required></div>
-      <div class="ins-err" id="adLoginErr" role="alert"></div>
-      <button type="submit" class="btn btn-royal" id="adLoginBtn">Se connecter</button>
-    </form>
-  </section>
+  function $(id) { return document.getElementById(id); }
+  var loginBox = $('adLogin'), loginForm = $('adLoginForm'), loginErr = $('adLoginErr'), loginBtn = $('adLoginBtn');
+  var panel = $('adPanel'), listView = $('adListView'), editView = $('adEditView');
+  var listEl = $('adList'), stateEl = $('adState'), logoutBtn = $('adLogout');
+  var form = $('adForm'), formErr = $('adFormErr'), saveBtn = $('adSave'), toast = $('adToast');
 
-  <!-- Tableau de bord -->
-  <section id="adPanel" hidden>
-    <nav class="ad-tabs" aria-label="Sections">
-      <button type="button" class="on" data-tab="news">Actualités</button>
-      <button type="button" data-tab="gal">Galerie</button>
-      <button type="button" data-tab="ins">Inscriptions <span class="ad-n" id="adNIns" hidden></span></button>
-      <button type="button" data-tab="msg">Messages <span class="ad-n" id="adNMsg" hidden></span></button>
-    </nav>
+  var token = '', items = [], editing = null, toastTimer = null;
+  try { token = sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
 
-    <div id="adListView">
-      <div class="ad-bar">
-        <h2>Actualités</h2>
-        <button type="button" class="btn btn-royal" id="adNew">+ Nouvelle actualité</button>
-      </div>
-      <p class="ad-muted" id="adState">Chargement...</p>
-      <div class="ad-list" id="adList"></div>
-    </div>
+  /* ---------- Donnees de demonstration ---------- */
+  var demoItems = [
+    { id: 'd3', date: '2026-12-15', categorie: 'annonces', titre: '[Démo] Titre d\'une annonce', resume: 'Exemple d\'annonce.', contenu: 'Exemple d\'annonce.\nSecond paragraphe.', image: '', une: true, publie: true },
+    { id: 'd2', date: '2026-12-10', categorie: 'evenements', titre: '[Démo] Titre d\'un événement', resume: 'Exemple d\'événement.', contenu: 'Exemple d\'événement.', image: '', une: false, publie: true },
+    { id: 'd1', date: '2026-12-05', categorie: 'vie', titre: '[Démo] Actualité masquée', resume: 'Exemple masqué.', contenu: 'Exemple masqué.', image: '', une: false, publie: false }
+  ];
 
-    <div id="adEditView" hidden>
-      <div class="ad-bar">
-        <h2 id="adEditTitle">Nouvelle actualité</h2>
-        <button type="button" class="ad-btn" id="adCancel">Retour à la liste</button>
-      </div>
-      <form class="ad-card" id="adForm" novalidate>
-        <div class="fgrid">
-          <div class="fld full"><label for="f_titre">Titre <span class="req">*</span></label><input id="f_titre" name="titre" maxlength="120" required><span class="err"></span></div>
-          <div class="fld"><label for="f_date">Date <span class="req">*</span></label><input id="f_date" name="date" type="date" required><span class="err"></span></div>
-          <div class="fld"><label for="f_cat">Catégorie <span class="req">*</span></label>
-            <select id="f_cat" name="categorie" required><option value="annonces">Annonces</option><option value="evenements">Événements</option><option value="vie">Vie du centre</option></select><span class="err"></span></div>
-          <div class="fld full"><label for="f_resume">Résumé court <span class="req">*</span> <span class="opt" id="cntResume">0/300</span></label><textarea id="f_resume" name="resume" maxlength="300" rows="3" required></textarea><span class="err"></span></div>
-          <div class="fld full"><label for="f_contenu">Texte complet <span class="req">*</span> <span class="opt">(un retour à la ligne = un nouveau paragraphe)</span></label><textarea id="f_contenu" name="contenu" maxlength="4000" rows="9" required></textarea><span class="err"></span></div>
-          <div class="fld full"><label for="f_image">Lien de la photo <span class="opt">(facultatif, lien https ou lien de partage Google Drive)</span></label><input id="f_image" name="image" type="url" maxlength="500" placeholder="https://"><span class="err"></span></div>
-        </div>
-        <div class="ad-checks">
-          <label class="ad-check"><input type="checkbox" name="une"> Mettre à la une</label>
-          <label class="ad-check"><input type="checkbox" name="publie" checked> Publiée (visible sur le site)</label>
-        </div>
-        <div class="ins-err" id="adFormErr" role="alert"></div>
-        <div class="ad-form-actions">
-          <button type="submit" class="btn btn-royal" id="adSave">Enregistrer</button>
-          <button type="button" class="ad-btn" id="adCancel2">Annuler</button>
-        </div>
-      </form>
-    </div>
-    <div id="adGalView" hidden>
-      <div class="ad-bar">
-        <h2>Galerie</h2>
-        <label class="btn btn-royal ad-up" for="adFile">+ Ajouter des photos</label>
-        <input type="file" id="adFile" accept="image/*" multiple hidden>
-      </div>
-      <p class="ad-muted">Les nouvelles photos s'affichent en premier sur la page "Vie au centre". Elles sont réduites automatiquement avant l'envoi.</p>
-      <p class="ad-prog" id="adGalProg" hidden></p>
-      <p class="ad-muted" id="adGalState">Chargement...</p>
-      <div class="ad-galgrid" id="adGalGrid"></div>
-    </div>
-    <div id="adInsView" hidden>
-      <div class="ad-bar"><h2>Inscriptions</h2></div>
-      <div class="ad-fil" id="adInsFilters"><button type="button" class="on" data-f="all">Tous</button><button type="button" data-f="Nouveau">Nouveaux</button><button type="button" data-f="Traité">Traités</button></div>
-      <p class="ad-muted" id="adInsState">Chargement...</p>
-      <div class="ad-list" id="adInsList"></div>
-    </div>
-    <div id="adMsgView" hidden>
-      <div class="ad-bar"><h2>Messages</h2></div>
-      <div class="ad-fil" id="adMsgFilters"><button type="button" class="on" data-f="all">Tous</button><button type="button" data-f="Nouveau">Nouveaux</button><button type="button" data-f="Traité">Traités</button></div>
-      <p class="ad-muted" id="adMsgState">Chargement...</p>
-      <div class="ad-list" id="adMsgList"></div>
-    </div>
-  </section>
-</main>
+  /* ---------- Appels au serveur ---------- */
+  function api(action, data) {
+    data = data || {};
+    if (DEMO) return demoApi(action, data);
+    data.action = action;
+    if (action !== 'login') data.token = token;
+    return fetch(ALH_ADMIN_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(data)
+    }).then(function (r) {
+      if (!r.ok) throw new Error('http');
+      return r.json();
+    }).then(function (j) {
+      if (j && j.error === 'auth') { logout('Session expirée. Reconnecte-toi.'); throw new Error('auth'); }
+      return j;
+    });
+  }
+  function demoApi(action, d) {
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        if (action === 'login') return resolve(String(d.password) === 'demo' ? { ok: true, token: 'demo' } : { ok: false, error: 'badpass' });
+        if (action === 'news_list') return resolve({ ok: true, items: JSON.parse(JSON.stringify(demoItems)) });
+        if (action === 'news_save') {
+          var it = d.item, i;
+          if (it.id) { for (i = 0; i < demoItems.length; i++) if (demoItems[i].id === it.id) demoItems[i] = it; }
+          else { it.id = 'd' + Date.now(); demoItems.push(it); }
+          if (it.une) demoItems.forEach(function (x) { if (x.id !== it.id) x.une = false; });
+          return resolve({ ok: true, id: it.id });
+        }
+        if (action === 'news_delete') { demoItems = demoItems.filter(function (x) { return x.id !== d.id; }); return resolve({ ok: true }); }
+        if (demoMore(action, d, resolve)) return;
+        resolve({ ok: false, error: 'unknown' });
+      }, 250);
+    });
+  }
 
-<div class="ad-toast" id="adToast" role="status" aria-live="polite" hidden></div>
+  /* ---------- Outils ---------- */
+  function el(tag, cls, txt) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt != null) n.textContent = txt;
+    return n;
+  }
+  function say(msg, bad) {
+    toast.textContent = msg;
+    toast.className = 'ad-toast' + (bad ? ' bad' : '');
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.hidden = true; }, 3500);
+  }
+  function fmtDate(d) {
+    var dt = new Date(d + 'T12:00:00');
+    return isNaN(dt.getTime()) ? d : dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  function cleanImg(u) {
+    u = (u || '').trim();
+    if (!u) return '';
+    var m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || u.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([\w-]+)/);
+    if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w200';
+    return /^https:\/\//i.test(u) ? u : '';
+  }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
 
-<script src="admin.js"></script>
-</body>
-</html>
+  /* ---------- Connexion ---------- */
+  function show(view) {
+    loginBox.hidden = view !== 'login';
+    panel.hidden = view !== 'panel';
+    logoutBtn.hidden = view !== 'panel';
+  }
+  function logout(msg) {
+    token = '';
+    try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    show('login');
+    $('adPass').value = '';
+    if (msg) { loginErr.textContent = msg; loginErr.classList.add('show'); }
+  }
+  function enter() {
+    show('panel');
+    showTab('news');
+    loadRecs('ins', true);
+    loadRecs('msg', true);
+  }
+
+  loginForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    loginErr.classList.remove('show');
+    var pw = $('adPass').value;
+    if (!pw) { loginErr.textContent = 'Entre le mot de passe.'; loginErr.classList.add('show'); return; }
+    loginBtn.disabled = true; loginBtn.textContent = 'Connexion...';
+    api('login', { password: pw }).then(function (j) {
+      if (j.ok) {
+        token = j.token;
+        try { sessionStorage.setItem(TOKEN_KEY, token); } catch (x) {}
+        $('adPass').value = '';
+        enter();
+        return;
+      }
+      var m = { badpass: 'Mot de passe incorrect.', locked: 'Trop d\'essais. Réessaie dans 15 minutes.', nosetup: 'Le mot de passe n\'est pas encore configuré dans le script.' };
+      loginErr.textContent = m[j.error] || 'Connexion impossible.';
+      loginErr.classList.add('show');
+    }).catch(function () {
+      loginErr.textContent = 'Connexion impossible. Vérifie ta connexion internet.';
+      loginErr.classList.add('show');
+    }).then(function () { loginBtn.disabled = false; loginBtn.textContent = 'Se connecter'; });
+  });
+  logoutBtn.addEventListener('click', function () { logout(); });
+
+  /* ---------- Liste ---------- */
+  function badge(txt, cls) { return el('span', 'ad-b ' + cls, txt); }
+
+  function renderList() {
+    listEl.textContent = '';
+    stateEl.hidden = items.length > 0;
+    if (!items.length) { stateEl.textContent = 'Aucune actualité. Clique sur "Nouvelle actualité" pour commencer.'; return; }
+    items.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).forEach(function (it) {
+      var row = el('article', 'ad-row' + (it.publie ? '' : ' off'));
+      var th = el('div', 'ad-thumb');
+      var src = cleanImg(it.image);
+      if (src) {
+        var im = document.createElement('img');
+        im.src = src; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer';
+        im.onerror = function () { th.textContent = ICONS[it.categorie] || '📢'; };
+        th.appendChild(im);
+      } else th.textContent = ICONS[it.categorie] || '📢';
+
+      var info = el('div', 'ad-info');
+      info.appendChild(el('h3', null, it.titre));
+      var meta = el('div', 'ad-meta');
+      meta.appendChild(el('span', null, fmtDate(it.date)));
+      meta.appendChild(el('span', null, CATS[it.categorie] || it.categorie));
+      meta.appendChild(it.publie ? badge('Publiée', 'ok') : badge('Masquée', 'off'));
+      if (it.une) meta.appendChild(badge('À la une', 'gold'));
+      info.appendChild(meta);
+
+      var act = el('div', 'ad-actions');
+      var bEdit = el('button', 'ad-btn', 'Modifier'); bEdit.type = 'button';
+      bEdit.addEventListener('click', function () { openEditor(it); });
+      var bTog = el('button', 'ad-btn', it.publie ? 'Masquer' : 'Publier'); bTog.type = 'button';
+      bTog.addEventListener('click', function () { togglePublie(it, bTog); });
+      var bDel = el('button', 'ad-btn danger', 'Supprimer'); bDel.type = 'button';
+      bDel.addEventListener('click', function () { removeItem(it, bDel); });
+      act.appendChild(bEdit); act.appendChild(bTog); act.appendChild(bDel);
+
+      row.appendChild(th); row.appendChild(info); row.appendChild(act);
+      listEl.appendChild(row);
+    });
+  }
+
+  function loadList() {
+    stateEl.hidden = false; stateEl.textContent = 'Chargement...';
+    listEl.textContent = '';
+    return api('news_list').then(function (j) {
+      if (!j.ok) throw new Error('list');
+      items = j.items || [];
+      renderList();
+    }).catch(function (e) {
+      if (e && e.message === 'auth') return;
+      stateEl.hidden = false; stateEl.textContent = 'Impossible de charger les actualités. Réessaie.';
+    });
+  }
+
+  function togglePublie(it, btn) {
+    var copy = JSON.parse(JSON.stringify(it)); copy.publie = !it.publie;
+    btn.disabled = true;
+    api('news_save', { item: copy }).then(function (j) {
+      if (!j.ok) throw new Error('save');
+      say(copy.publie ? 'Actualité publiée.' : 'Actualité masquée.');
+      return loadList();
+    }).catch(function (e) { if (!e || e.message !== 'auth') { say('Action impossible. Réessaie.', true); btn.disabled = false; } });
+  }
+  function removeItem(it, btn) {
+    if (!window.confirm('Supprimer définitivement cette actualité ?\n\n' + it.titre)) return;
+    btn.disabled = true;
+    api('news_delete', { id: it.id }).then(function (j) {
+      if (!j.ok) throw new Error('del');
+      say('Actualité supprimée.');
+      return loadList();
+    }).catch(function (e) { if (!e || e.message !== 'auth') { say('Suppression impossible. Réessaie.', true); btn.disabled = false; } });
+  }
+
+  /* ---------- Editeur ---------- */
+  function backToList() {
+    editView.hidden = true; listView.hidden = false;
+    editing = null;
+    loadList();
+    window.scrollTo(0, 0);
+  }
+  function setCount() { $('cntResume').textContent = form.elements.resume.value.length + '/300'; }
+  function openEditor(it) {
+    editing = it || null;
+    form.reset();
+    form.querySelectorAll('.bad').forEach(function (n) { n.classList.remove('bad'); });
+    formErr.classList.remove('show');
+    $('adEditTitle').textContent = it ? 'Modifier l\'actualité' : 'Nouvelle actualité';
+    form.elements.titre.value = it ? it.titre : '';
+    form.elements.date.value = it ? it.date : today();
+    form.elements.categorie.value = it ? it.categorie : 'annonces';
+    form.elements.resume.value = it ? it.resume : '';
+    form.elements.contenu.value = it ? it.contenu : '';
+    form.elements.image.value = it ? it.image : '';
+    form.elements.une.checked = it ? !!it.une : false;
+    form.elements.publie.checked = it ? !!it.publie : true;
+    setCount();
+    listView.hidden = true; editView.hidden = false;
+    window.scrollTo(0, 0);
+    form.elements.titre.focus();
+  }
+  form.elements.resume.addEventListener('input', setCount);
+  form.addEventListener('input', function (e) { var b = e.target.closest('.fld'); if (b) b.classList.remove('bad'); });
+  $('adNew').addEventListener('click', function () { openEditor(null); });
+  $('adCancel').addEventListener('click', backToList);
+  $('adCancel2').addEventListener('click', backToList);
+
+  function mark(name, msg) {
+    var b = form.elements[name].closest('.fld');
+    b.classList.add('bad');
+    b.querySelector('.err').textContent = msg;
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    formErr.classList.remove('show');
+    form.querySelectorAll('.bad').forEach(function (n) { n.classList.remove('bad'); });
+    var f = form.elements;
+    var it = {
+      id: editing ? editing.id : '',
+      titre: f.titre.value.trim(), date: f.date.value, categorie: f.categorie.value,
+      resume: f.resume.value.trim(), contenu: f.contenu.value.trim(), image: f.image.value.trim(),
+      une: f.une.checked, publie: f.publie.checked
+    };
+    var ok = true;
+    ['titre', 'date', 'resume', 'contenu'].forEach(function (k) { if (!it[k]) { mark(k, 'Ce champ est obligatoire.'); ok = false; } });
+    if (it.image && !/^https:\/\/\S+$/i.test(it.image)) { mark('image', 'Le lien doit commencer par https://'); ok = false; }
+    if (!ok) { var first = form.querySelector('.bad input, .bad textarea'); if (first) first.focus(); return; }
+
+    saveBtn.disabled = true; saveBtn.textContent = 'Enregistrement...';
+    api('news_save', { item: it }).then(function (j) {
+      if (!j.ok) {
+        var m = { missing: 'Remplis tous les champs obligatoires.', date: 'Date invalide.', image: 'Lien de photo invalide.', categorie: 'Catégorie invalide.', notfound: 'Cette actualité n\'existe plus.' };
+        throw new Error(m[j.error] || 'Enregistrement impossible.');
+      }
+      say('Actualité enregistrée.');
+      backToList();
+    }).catch(function (err) {
+      if (err && err.message === 'auth') return;
+      formErr.textContent = (err && err.message && err.message.length > 5 && err.message !== 'http') ? err.message : 'Enregistrement impossible. Vérifie ta connexion et réessaie.';
+      formErr.classList.add('show');
+    }).then(function () { saveBtn.disabled = false; saveBtn.textContent = 'Enregistrer'; });
+  });
+
+  /* ---------- Donnees de demonstration (inscriptions, messages, galerie) ---------- */
+  var demoIns = [
+    { row: 3, date: '2026-12-18 14:20', type: 'Nouvelle inscription', nom: 'DEMO', prenom: 'Aminata', naissance: '2014-05-12', sexe: 'Fille', metier: 'Couture', parent: 'Parent Démo', tel: '97 00 00 01', wa: '97 00 00 01', email: 'parent@exemple.com', message: 'Peut-on visiter le centre ?', lang: 'fr', statut: 'Nouveau' },
+    { row: 2, date: '2026-12-17 09:05', type: 'Réinscription', nom: 'EXEMPLE', prenom: 'Ibrahim', naissance: '2012-09-03', sexe: 'Garçon', metier: 'Électricité et solaire', parent: 'Autre Parent', tel: '96 00 00 02', wa: '', email: '', message: '', lang: 'fr', statut: 'Traité' }
+  ];
+  var demoMsg = [
+    { row: 3, date: '2026-12-18 16:40', nom: 'Visiteur Démo', contact: 'visiteur@exemple.com', sujet: 'Formations', message: 'Quels sont les horaires des cours ?', lang: 'fr', statut: 'Nouveau' },
+    { row: 2, date: '2026-12-16 11:10', nom: 'Autre Démo', contact: '95 00 00 03', sujet: 'Visite du centre', message: 'Je voudrais passer samedi.', lang: 'fr', statut: 'Traité' }
+  ];
+  var demoGal = [];
+  function demoMore(action, d, resolve) {
+    function setSt(list) { for (var i = 0; i < list.length; i++) if (list[i].row === d.row) list[i].statut = d.statut; resolve({ ok: true }); }
+    if (action === 'inscr_list') { resolve({ ok: true, items: JSON.parse(JSON.stringify(demoIns)) }); return true; }
+    if (action === 'msg_list') { resolve({ ok: true, items: JSON.parse(JSON.stringify(demoMsg)) }); return true; }
+    if (action === 'inscr_status') { setSt(demoIns); return true; }
+    if (action === 'msg_status') { setSt(demoMsg); return true; }
+    if (action === 'msg_delete') { demoMsg = demoMsg.filter(function (x) { return x.row !== d.row; }); resolve({ ok: true }); return true; }
+    if (action === 'gal_list') { resolve({ ok: true, items: demoGal.slice() }); return true; }
+    if (action === 'gal_add') { demoGal.unshift({ id: 'g' + Date.now() + Math.random(), date: today(), fileId: '', nom: d.name, dataUrl: 'data:image/jpeg;base64,' + d.data }); resolve({ ok: true }); return true; }
+    if (action === 'gal_delete') { demoGal = demoGal.filter(function (x) { return x.id !== d.id; }); resolve({ ok: true }); return true; }
+    return false;
+  }
+
+  /* ---------- Onglets ---------- */
+  var tabBtns = document.querySelectorAll('.ad-tabs button');
+  var VIEWS = { news: 'adListView', gal: 'adGalView', ins: 'adInsView', msg: 'adMsgView' };
+  function showTab(name) {
+    tabBtns.forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === name); });
+    Object.keys(VIEWS).forEach(function (k) { $(VIEWS[k]).hidden = k !== name; });
+    editView.hidden = true;
+    window.scrollTo(0, 0);
+    if (name === 'news') loadList();
+    else if (name === 'gal') loadGal();
+    else loadRecs(name);
+  }
+  tabBtns.forEach(function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); }); });
+
+  /* ---------- Inscriptions et messages ---------- */
+  var REC = {
+    ins: { list: 'inscr_list', status: 'inscr_status', box: 'adInsList', state: 'adInsState', fil: 'adInsFilters', n: 'adNIns', items: [], f: 'all' },
+    msg: { list: 'msg_list', status: 'msg_status', box: 'adMsgList', state: 'adMsgState', fil: 'adMsgFilters', n: 'adNMsg', items: [], f: 'all' }
+  };
+  function digits(s) { return String(s || '').replace(/[^\d+]/g, ''); }
+  function waNum(s) {
+    var d = digits(s);
+    if (d.indexOf('+') === 0) return d.slice(1);
+    if (d.indexOf('00') === 0) return d.slice(2);
+    return d.length <= 10 ? '229' + d : d;
+  }
+  function isMail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '')); }
+  function isPhone(s) { return /^\+?[\d\s().-]{8,20}$/.test(String(s || '')); }
+  function link(txt, href, cls) {
+    var a = el('a', 'ad-btn' + (cls ? ' ' + cls : ''), txt);
+    a.href = href;
+    if (/^https:/.test(href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    return a;
+  }
+  function kv(box, label, value) {
+    if (!value) return;
+    var r = el('div', 'ad-kv'); r.appendChild(el('b', null, label)); r.appendChild(el('span', null, value)); box.appendChild(r);
+  }
+  function contactLinks(box, tel, wa, mail) {
+    if (isPhone(tel)) box.appendChild(link('Appeler', 'tel:' + digits(tel)));
+    var w = isPhone(wa) ? wa : (isPhone(tel) ? tel : '');
+    if (w) box.appendChild(link('WhatsApp', 'https://wa.me/' + waNum(w)));
+    if (isMail(mail)) box.appendChild(link('Email', 'mailto:' + mail));
+  }
+  function recCard(kind, it) {
+    var R = REC[kind], done = it.statut === 'Traité';
+    var c = el('article', 'ad-rec' + (done ? ' done' : ''));
+    var head = el('div', 'ad-rec-h');
+    head.appendChild(el('h3', null, kind === 'ins' ? it.nom + ' ' + it.prenom : it.nom));
+    head.appendChild(badge(done ? 'Traité' : 'Nouveau', done ? 'ok' : 'gold'));
+    c.appendChild(head);
+    var body = el('div', 'ad-kvs');
+    if (kind === 'ins') {
+      kv(body, 'Type', it.type); kv(body, 'Métier', it.metier);
+      kv(body, 'Naissance', (it.naissance ? fmtDate(it.naissance) : '') + (it.sexe ? ' (' + it.sexe + ')' : ''));
+      kv(body, 'Parent', it.parent); kv(body, 'Téléphone', it.tel); kv(body, 'WhatsApp', it.wa); kv(body, 'Email', it.email);
+    } else {
+      kv(body, 'Contact', it.contact); kv(body, 'Sujet', it.sujet);
+    }
+    kv(body, 'Message', it.message);
+    c.appendChild(body);
+    c.appendChild(el('div', 'ad-meta', 'Reçu le ' + it.date));
+    var act = el('div', 'ad-actions left');
+    var next = done ? 'Nouveau' : 'Traité';
+    var bs = el('button', 'ad-btn', done ? 'Remettre en nouveau' : 'Marquer comme traité'); bs.type = 'button';
+    bs.addEventListener('click', function () {
+      bs.disabled = true;
+      api(R.status, { row: it.row, statut: next }).then(function (j) {
+        if (!j.ok) throw new Error('st');
+        it.statut = next; renderRecs(kind); setN(kind);
+      }).catch(function (e) { if (!e || e.message !== 'auth') { say('Action impossible. Réessaie.', true); bs.disabled = false; } });
+    });
+    act.appendChild(bs);
+    if (kind === 'ins') contactLinks(act, it.tel, it.wa, it.email);
+    else if (isMail(it.contact)) contactLinks(act, '', '', it.contact);
+    else contactLinks(act, it.contact, '', '');
+    if (kind === 'msg') {
+      var bx = el('button', 'ad-btn danger', 'Supprimer'); bx.type = 'button';
+      bx.addEventListener('click', function () {
+        if (!window.confirm('Supprimer définitivement ce message ?\n\nDe : ' + it.nom)) return;
+        bx.disabled = true;
+        api('msg_delete', { row: it.row, date: it.date, contact: it.contact, message: it.message }).then(function (j) {
+          if (j.error === 'unknown') { say('Mets à jour le script (nouvelle version).', true); bx.disabled = false; return; }
+          if (j.error === 'stale') say('La liste avait changé, elle est rechargée. Recommence.', true);
+          else if (!j.ok) throw new Error('del');
+          else say('Message supprimé.');
+          loadRecs('msg');   /* les numéros de ligne ont changé : on recharge */
+        }).catch(function (e) { if (!e || e.message !== 'auth') { say('Suppression impossible. Réessaie.', true); bx.disabled = false; } });
+      });
+      act.appendChild(bx);
+    }
+    c.appendChild(act);
+    return c;
+  }
+  function setN(kind) {
+    var R = REC[kind], n = R.items.filter(function (x) { return x.statut !== 'Traité'; }).length, b = $(R.n);
+    b.textContent = n; b.hidden = n === 0;
+  }
+  function renderRecs(kind) {
+    var R = REC[kind], box = $(R.box), st = $(R.state);
+    box.textContent = '';
+    var list = R.items.filter(function (x) { return R.f === 'all' || (x.statut || 'Nouveau') === R.f; });
+    st.hidden = list.length > 0;
+    if (!list.length) st.textContent = R.items.length ? 'Aucun élément dans ce filtre.' : (kind === 'ins' ? 'Aucune inscription reçue pour le moment.' : 'Aucun message reçu pour le moment.');
+    list.forEach(function (it) { box.appendChild(recCard(kind, it)); });
+  }
+  function loadRecs(kind, silent) {
+    var R = REC[kind];
+    if (!silent) { $(R.state).hidden = false; $(R.state).textContent = 'Chargement...'; $(R.box).textContent = ''; }
+    return api(R.list).then(function (j) {
+      if (!j.ok) throw new Error('list');
+      R.items = j.items || []; setN(kind);
+      if (!silent) renderRecs(kind);
+    }).catch(function (e) {
+      if (!silent && !(e && e.message === 'auth')) { $(R.state).hidden = false; $(R.state).textContent = 'Impossible de charger. Réessaie.'; }
+    });
+  }
+  Object.keys(REC).forEach(function (kind) {
+    var R = REC[kind];
+    $(R.fil).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      R.f = b.getAttribute('data-f');
+      $(R.fil).querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      renderRecs(kind);
+    });
+  });
+
+  /* ---------- Galerie ---------- */
+  var galGrid = $('adGalGrid'), galState = $('adGalState'), galProg = $('adGalProg'), fileInput = $('adFile');
+  function galSrc(it, w) {
+    return it.dataUrl || ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(it.fileId) + '&sz=w' + w);
+  }
+  function renderGal(list) {
+    galGrid.textContent = '';
+    galState.hidden = list.length > 0;
+    if (!list.length) galState.textContent = 'Aucune photo ajoutée pour le moment. Les photos déjà présentes sur le site restent affichées.';
+    list.forEach(function (it) {
+      var box = el('div', 'ad-gitem');
+      var im = document.createElement('img');
+      im.src = galSrc(it, 400); im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer';
+      box.appendChild(im);
+      var d = el('button', 'ad-gdel', 'Supprimer'); d.type = 'button';
+      d.addEventListener('click', function () {
+        if (!window.confirm('Supprimer cette photo du site ?')) return;
+        d.disabled = true;
+        api('gal_delete', { id: it.id }).then(function (j) {
+          if (!j.ok) throw new Error('del');
+          say('Photo supprimée.'); loadGal();
+        }).catch(function (e) { if (!e || e.message !== 'auth') { say('Suppression impossible.', true); d.disabled = false; } });
+      });
+      box.appendChild(d);
+      galGrid.appendChild(box);
+    });
+  }
+  function loadGal() {
+    galState.hidden = false; galState.textContent = 'Chargement...';
+    return api('gal_list').then(function (j) {
+      if (!j.ok) throw new Error('gal');
+      renderGal(j.items || []);
+    }).catch(function (e) {
+      if (!(e && e.message === 'auth')) { galState.hidden = false; galState.textContent = 'Impossible de charger la galerie. Réessaie.'; }
+    });
+  }
+  function drawToJpeg(src, w, h) {
+    var s = Math.min(1, 1600 / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.82).split(',')[1];
+  }
+  /* Lecture sans URL blob: (bloquée par la politique de sécurité du site) */
+  function resizeToJpeg(file) {
+    function viaReader() {
+      return new Promise(function (resolve, reject) {
+        var r = new FileReader();
+        r.onload = function () {
+          var im = new Image();
+          im.onload = function () { try { resolve(drawToJpeg(im, im.width, im.height)); } catch (e) { reject(e); } };
+          im.onerror = function () { reject(new Error('img')); };
+          im.src = r.result;
+        };
+        r.onerror = function () { reject(new Error('read')); };
+        r.readAsDataURL(file);
+      });
+    }
+    if (window.createImageBitmap) {
+      return createImageBitmap(file).then(function (bmp) {
+        var out = drawToJpeg(bmp, bmp.width, bmp.height);
+        if (bmp.close) bmp.close();
+        return out;
+      }).catch(viaReader);
+    }
+    return viaReader();
+  }
+  fileInput.addEventListener('change', function () {
+    var files = Array.prototype.slice.call(fileInput.files || [], 0, 30);
+    fileInput.value = '';
+    if (!files.length) return;
+    var ok = 0, ko = 0, i = 0, why = '';
+    var ERR = { size: 'photo trop lourde', format: 'format non reconnu', full: 'galerie pleine', server: 'erreur du script Google (voir Exécutions dans Apps Script)', auth: 'session expirée' };
+    function fail(msg) { ko++; if (!why) why = msg; }
+    galProg.hidden = false;
+    (function next() {
+      if (i >= files.length) {
+        galProg.hidden = true;
+        say(ok + ' photo(s) ajoutée(s)' + (ko ? ', ' + ko + ' échec(s) : ' + why : '') + '.', ok === 0);
+        loadGal(); return;
+      }
+      var f = files[i++];
+      galProg.textContent = 'Envoi de la photo ' + i + ' sur ' + files.length + '...';
+      if (!/^image\//.test(f.type)) { fail('"' + f.name + '" n\'est pas reconnue comme une image (type : ' + (f.type || 'inconnu') + ')'); return next(); }
+      if (f.size > 30 * 1024 * 1024) { fail('"' + f.name + '" dépasse 30 Mo'); return next(); }
+      resizeToJpeg(f).then(function (b64) {
+        return api('gal_add', { name: f.name, data: b64 }).then(function (j) {
+          if (j && j.ok) ok++; else fail(ERR[j && j.error] || ('réponse du script : ' + (j && j.error)));
+          next();
+        }, function (e) {
+          if (e && e.message === 'auth') { galProg.hidden = true; return; }
+          fail('connexion impossible avec le script Google'); next();
+        });
+      }, function () { fail('"' + f.name + '" n\'a pas pu être lue par le navigateur'); next(); });
+    })();
+  });
+
+  /* ---------- Demarrage ---------- */
+  if (DEMO) $('adDemo').hidden = false;
+  if (token) enter(); else show('login');
+})();
