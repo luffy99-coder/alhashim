@@ -98,6 +98,8 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   /* ---------- Connexion ---------- */
   function show(view) {
     loginBox.hidden = view !== 'login';
+    $('adPwBox').hidden = view !== 'pw';
+    $('adAccount').hidden = view !== 'panel';
     panel.hidden = view !== 'panel';
     logoutBtn.hidden = view !== 'panel';
   }
@@ -115,6 +117,9 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     $('adTabUsers').hidden = !admin;
   }
   function enter() {
+    var temp = false;
+    try { temp = sessionStorage.getItem(TOKEN_KEY + '_temp') === '1'; } catch (e) {}
+    if (temp) return openPw(true);
     applyRole();
     show('panel');
     showTab('news');
@@ -126,12 +131,12 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     e.preventDefault();
     loginErr.classList.remove('show');
     var pw = $('adPass').value;
-    if (!pw) { loginErr.textContent = 'Entre le mot de passe.'; loginErr.classList.add('show'); return; }
+    if (!pw || !$('adUser').value.trim()) { loginErr.textContent = 'Saisis l\'identifiant et le mot de passe.'; loginErr.classList.add('show'); return; }
     loginBtn.disabled = true; loginBtn.textContent = 'Connexion...';
     api('login', { user: $('adUser').value.trim(), password: pw }).then(function (j) {
       if (j.ok) {
         token = j.token;
-        try { sessionStorage.setItem(TOKEN_KEY, token); sessionStorage.setItem(TOKEN_KEY + '_role', j.admin === false ? 'editor' : 'admin'); } catch (x) {}
+        try { sessionStorage.setItem(TOKEN_KEY, token); sessionStorage.setItem(TOKEN_KEY + '_role', j.admin === false ? 'editor' : 'admin'); sessionStorage.setItem(TOKEN_KEY + '_temp', j.temp ? '1' : ''); } catch (x) {}
         $('adPass').value = '';
         enter();
         return;
@@ -442,11 +447,17 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   });
 
   /* ---------- Comptes (admin principal) ---------- */
-  var USR_ERR = { user: 'Identifiant : 3 à 20 caractères (lettres sans accent, chiffres, . _ -), différent de "admin".', exists: 'Cet identifiant existe déjà.', short: 'Mot de passe : 10 caractères minimum.', full: '20 comptes maximum.', forbidden: 'Réservé à l\'administrateur.', unknown: 'Mets à jour le script (nouvelle version).' };
-  function userCall(action, data, ok) {
+  var USR_ERR = { user: 'Identifiant : 3 à 20 caractères (minuscules sans accent, chiffres, . _ -), différent de "admin".', exists: 'Cet identifiant existe déjà.', full: '20 comptes maximum.', forbidden: 'Réservé à l\'administrateur.', unknown: 'Mets à jour le script (nouvelle version).' };
+  function userCall(action, data, title) {
     return api(action, data).then(function (j) {
       if (!j.ok) { say(USR_ERR[j.error] || 'Action impossible.', true); return false; }
-      say(ok); loadUsers(); return true;
+      if (j.password) {
+        $('adUsrPwTxt').textContent = title + ' - identifiant : ' + j.user + '. Mot de passe provisoire :';
+        $('adUsrPwVal').textContent = j.password;
+        $('adUsrPw').hidden = false;
+        $('adUsrPw').scrollIntoView({ block: 'center' });
+      } else say(title + '.');
+      loadUsers(); return true;
     }).catch(function (e) { if (!e || e.message !== 'auth') say('Action impossible. Réessaie.', true); return false; });
   }
   function userBtn(box, txt, cls, fn) {
@@ -456,24 +467,20 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   function renderUsers(list) {
     var box = $('adUsrList'); box.textContent = '';
     $('adUsrState').hidden = list.length > 0;
-    $('adUsrState').textContent = 'Aucun compte secondaire pour le moment.';
+    $('adUsrState').textContent = 'Aucun compte pour le moment.';
     list.forEach(function (u) {
-      var c = el('article', 'ad-rec' + (u.active ? '' : ' done'));
+      var c = el('article', 'ad-rec');
       var h = el('div', 'ad-rec-h');
       h.appendChild(el('h3', null, u.name));
-      h.appendChild(badge(u.active ? 'Actif' : 'Désactivé', u.active ? 'ok' : 'gold'));
+      h.appendChild(badge('Éditeur', 'gold'));
       c.appendChild(h);
       c.appendChild(el('div', 'ad-meta', 'Identifiant : ' + u.user));
       var act = el('div', 'ad-actions left');
-      userBtn(act, u.active ? 'Désactiver' : 'Réactiver', '', function () {
-        userCall('user_toggle', { user: u.user, active: !u.active }, 'Compte mis à jour.');
+      userBtn(act, 'Réinitialiser le mot de passe', '', function () {
+        if (window.confirm('Réinitialiser le mot de passe de ' + u.user + ' ?')) userCall('user_reset', { user: u.user }, 'Mot de passe réinitialisé');
       });
-      userBtn(act, 'Nouveau mot de passe', '', function () {
-        var pw = window.prompt('Nouveau mot de passe pour ' + u.user + ' (10 caractères minimum) :');
-        if (pw) userCall('user_pass', { user: u.user, password: pw }, 'Mot de passe changé.');
-      });
-      userBtn(act, 'Supprimer', 'danger', function () {
-        if (window.confirm('Supprimer le compte ' + u.user + ' ?')) userCall('user_delete', { user: u.user }, 'Compte supprimé.');
+      userBtn(act, 'Retirer', 'danger', function () {
+        if (window.confirm('Retirer le compte ' + u.user + ' ? Ce qui a été publié reste sur le site.')) userCall('user_delete', { user: u.user }, 'Compte retiré');
       });
       c.appendChild(act); box.appendChild(c);
     });
@@ -488,9 +495,46 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   $('adUsrForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target;
-    userCall('user_add', { name: f.elements.name.value, user: f.elements.user.value, password: f.elements.password.value }, 'Compte créé.')
-      .then(function (ok) { if (ok) f.reset(); });
+    userCall('user_add', { name: f.elements.name.value, user: f.elements.user.value }, 'Compte créé').then(function (ok) { if (ok) f.reset(); });
   });
+  $('adUsrCopy').addEventListener('click', function () {
+    navigator.clipboard.writeText($('adUsrPwVal').textContent).then(function () { say('Copié.'); }, function () { say('Copie impossible.', true); });
+  });
+
+  /* ---------- Mon compte : changer son mot de passe ---------- */
+  function openPw(forced) {
+    show('pw');
+    $('adPwForm').reset(); $('adPwErr').classList.remove('show');
+    $('adPwTitle').textContent = forced ? 'Choisis ton mot de passe' : 'Changer mon mot de passe';
+    $('adPwBack').hidden = forced;
+    logoutBtn.hidden = false;
+  }
+  $('adAccount').addEventListener('click', function () { openPw(false); });
+  $('adPwBack').addEventListener('click', function () { enter(); });
+  $('adPwForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target.elements, err = $('adPwErr');
+    function bad(m) { err.textContent = m; err.classList.add('show'); }
+    if (f.neu.value.length < 10) return bad('10 caractères minimum.');
+    if (f.neu.value !== f.neu2.value) return bad('Les deux mots de passe ne sont pas identiques.');
+    api('pw_change', { old: f.old.value, neu: f.neu.value }).then(function (j) {
+      if (!j.ok) return bad({ badpass: 'Mot de passe actuel incorrect.', same: 'Choisis un mot de passe différent.' }[j.error] || 'Changement impossible.');
+      token = j.token;
+      try { sessionStorage.setItem(TOKEN_KEY, token); sessionStorage.removeItem(TOKEN_KEY + '_temp'); } catch (x) {}
+      say('Mot de passe changé.'); enter();
+    }).catch(function (x) { if (!x || x.message !== 'auth') bad('Changement impossible. Réessaie.'); });
+  });
+
+  /* ---------- Installation (PWA) ---------- */
+  var installEv = null, installBtn = $('adInstall');
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEv = e; installBtn.hidden = false; });
+  installBtn.addEventListener('click', function () {
+    if (!installEv) return;
+    installEv.prompt();
+    installEv.userChoice.finally(function () { installEv = null; installBtn.hidden = true; });
+  });
+  window.addEventListener('appinstalled', function () { installBtn.hidden = true; });
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) $('adIos').hidden = false;
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' }).catch(function () {});
 

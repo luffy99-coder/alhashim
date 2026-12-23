@@ -21,6 +21,7 @@
 <header class="ad-top">
   <div class="ad-in">
     <a class="ad-brand" href="index.html" title="Voir le site"><img src="logo.jpg" alt="" width="34" height="34"><span>AL HASHIM <small>Administration</small></span></a>
+    <button type="button" class="ad-btn light" id="adAccount" hidden>Mon compte</button>
     <button type="button" class="ad-btn light" id="adLogout" hidden>Se déconnecter</button>
   </div>
 </header>
@@ -34,10 +35,24 @@
     <h1>Connexion</h1>
     <p class="ad-muted">Espace réservé à l'équipe du centre.</p>
     <form id="adLoginForm" novalidate>
-      <div class="fld"><label for="adUser">Identifiant <span class="opt">(vide = administrateur)</span></label><input id="adUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20"></div>
+      <div class="fld"><label for="adUser">Identifiant</label><input id="adUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20"></div>
       <div class="fld"><label for="adPass">Mot de passe</label><input id="adPass" type="password" autocomplete="current-password" required></div>
       <div class="ins-err" id="adLoginErr" role="alert"></div>
       <button type="submit" class="btn btn-royal" id="adLoginBtn">Se connecter</button>
+    </form>
+    <button type="button" class="ad-btn" id="adInstall" hidden>Installer l'application</button>
+    <p class="ad-muted" id="adIos" hidden>Sur iPhone : bouton Partager, puis "Sur l'écran d'accueil".</p>
+  </section>
+
+  <section class="ad-card ad-login" id="adPwBox" hidden>
+    <h1 id="adPwTitle">Changer mon mot de passe</h1>
+    <form id="adPwForm" novalidate>
+      <div class="fld"><label for="p_old">Mot de passe actuel</label><input id="p_old" name="old" type="password" autocomplete="current-password"></div>
+      <div class="fld"><label for="p_neu">Nouveau mot de passe (10 caractères minimum)</label><input id="p_neu" name="neu" type="password" autocomplete="new-password"></div>
+      <div class="fld"><label for="p_neu2">Confirmer le nouveau</label><input id="p_neu2" name="neu2" type="password" autocomplete="new-password"></div>
+      <div class="ins-err" id="adPwErr" role="alert"></div>
+      <button type="submit" class="btn btn-royal">Enregistrer</button>
+      <button type="button" class="ad-btn" id="adPwBack">Retour</button>
     </form>
   </section>
 
@@ -115,10 +130,15 @@
         <div class="fgrid">
           <div class="fld"><label for="u_name">Nom de la personne</label><input id="u_name" name="name" maxlength="60"></div>
           <div class="fld"><label for="u_user">Identifiant</label><input id="u_user" name="user" maxlength="20" autocapitalize="none" autocomplete="off"></div>
-          <div class="fld full"><label for="u_pass">Mot de passe (10 caractères minimum)</label><input id="u_pass" name="password" type="password" autocomplete="new-password"></div>
         </div>
         <div class="ad-form-actions"><button type="submit" class="btn btn-royal">Créer le compte</button></div>
       </form>
+      <div class="ad-card" id="adUsrPw" hidden>
+        <p id="adUsrPwTxt"></p>
+        <p><b id="adUsrPwVal" style="font-size:1.4rem;letter-spacing:.08em"></b></p>
+        <button type="button" class="ad-btn" id="adUsrCopy">Copier</button>
+        <p class="ad-muted">Note-le maintenant : il ne sera plus affiché. La personne choisira le sien à la première connexion.</p>
+      </div>
       <p class="ad-muted" id="adUsrState">Chargement...</p>
       <div class="ad-list" id="adUsrList"></div>
     </div>
