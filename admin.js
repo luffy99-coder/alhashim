@@ -95,6 +95,20 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
   }
 
+  function ask(title, text, ok) {
+    return new Promise(function (resolve) {
+      $('adAskT').textContent = title; $('adAskP').textContent = text; $('adAskOk').textContent = ok;
+      $('adAsk').hidden = false;
+      function end(v) { $('adAsk').hidden = true; $('adAskOk').onclick = $('adAskNo').onclick = null; resolve(v); }
+      $('adAskOk').onclick = function () { end(true); };
+      $('adAskNo').onclick = function () { end(false); };
+    });
+  }
+  $('adEye').addEventListener('click', function () {
+    var p = $('adPass'), v = p.type === 'password';
+    p.type = v ? 'text' : 'password'; this.textContent = v ? 'Cacher' : 'Voir';
+  });
+
   /* ---------- Connexion ---------- */
   function show(view) {
     loginBox.hidden = view !== 'login';
@@ -154,11 +168,16 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   /* ---------- Liste ---------- */
   function badge(txt, cls) { return el('span', 'ad-b ' + cls, txt); }
 
+  function fold(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  $('adSearch').addEventListener('input', function () { renderList(); });
   function renderList() {
     listEl.textContent = '';
     stateEl.hidden = items.length > 0;
     if (!items.length) { stateEl.textContent = 'Aucune actualité. Clique sur "Nouvelle actualité" pour commencer.'; return; }
-    items.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).forEach(function (it) {
+    var q = fold($('adSearch').value);
+    var rows = items.filter(function (x) { return !q || fold(x.titre + ' ' + (CATS[x.categorie] || '') + ' ' + x.contenu).indexOf(q) >= 0; });
+    if (!rows.length) { stateEl.hidden = false; stateEl.textContent = 'Aucun résultat.'; return; }
+    rows.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).forEach(function (it) {
       var row = el('article', 'ad-row' + (it.publie ? '' : ' off'));
       var th = el('div', 'ad-thumb');
       var src = cleanImg(it.image);
@@ -176,6 +195,7 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
       meta.appendChild(el('span', null, CATS[it.categorie] || it.categorie));
       meta.appendChild(it.publie ? badge('Publiée', 'ok') : badge('Masquée', 'off'));
       if (it.une) meta.appendChild(badge('À la une', 'gold'));
+      if (it.modifie) meta.appendChild(el('span', null, 'Modifié par ' + it.modifie));
       info.appendChild(meta);
 
       var act = el('div', 'ad-actions');
@@ -215,23 +235,46 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     }).catch(function (e) { if (!e || e.message !== 'auth') { say('Action impossible. Réessaie.', true); btn.disabled = false; } });
   }
   function removeItem(it, btn) {
-    if (!window.confirm('Supprimer définitivement cette actualité ?\n\n' + it.titre)) return;
-    btn.disabled = true;
-    api('news_delete', { id: it.id }).then(function (j) {
-      if (!j.ok) throw new Error('del');
-      say('Actualité supprimée.');
-      return loadList();
-    }).catch(function (e) { if (!e || e.message !== 'auth') { say('Suppression impossible. Réessaie.', true); btn.disabled = false; } });
+    ask('Supprimer cette actualité ?', '« ' + it.titre + ' » sera supprimée du site. Cette action est définitive.', 'Supprimer').then(function (yes) {
+      if (!yes) return;
+      btn.disabled = true;
+      api('news_delete', { id: it.id }).then(function (j) {
+        if (!j.ok) throw new Error('del');
+        say('Actualité supprimée.');
+        return loadList();
+      }).catch(function (e) { if (!e || e.message !== 'auth') { say('Suppression impossible. Réessaie.', true); btn.disabled = false; } });
+    });
   }
 
   /* ---------- Editeur ---------- */
   function backToList() {
-    editView.hidden = true; listView.hidden = false;
+    editView.hidden = true; document.body.classList.remove('ad-lock');
     editing = null;
     loadList();
     window.scrollTo(0, 0);
   }
-  function setCount() { $('cntResume').textContent = form.elements.resume.value.length + '/300'; }
+  var sending = false, imgJob = 0;
+  function preview(src) {
+    var box = $('adPv'); box.textContent = src ? '' : 'Aucune photo';
+    if (src) { var im = document.createElement('img'); im.src = src; im.alt = ''; im.referrerPolicy = 'no-referrer'; box.appendChild(im); }
+    $('adImgRm').hidden = !src;
+  }
+  function imgDone(msg) { sending = false; saveBtn.disabled = false; $('adImgSt').textContent = msg; }
+  $('adImgFile').addEventListener('change', function () {
+    var file = this.files[0]; this.value = '';
+    if (!file) return;
+    var job = ++imgJob;
+    sending = true; saveBtn.disabled = true; $('adImgSt').textContent = 'Envoi de la photo...';
+    resizeToJpeg(file).then(function (b64) {
+      return api('img_upload', { data: b64 }).then(function (j) {
+        if (job !== imgJob) return;
+        if (!j.ok) throw new Error(j.error);
+        form.elements.image.value = j.url; preview('data:image/jpeg;base64,' + b64); imgDone('Photo prête. Pense à enregistrer.');
+      });
+    }).catch(function () { if (job === imgJob) imgDone('Envoi impossible. Réessaie avec une autre photo.'); });
+  });
+  $('adImgRm').addEventListener('click', function () { imgJob++; form.elements.image.value = ''; preview(''); imgDone('Photo retirée.'); });
+  form.elements.image.addEventListener('change', function () { preview(cleanImg(this.value)); });
   function openEditor(it) {
     editing = it || null;
     form.reset();
@@ -241,17 +284,15 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     form.elements.titre.value = it ? it.titre : '';
     form.elements.date.value = it ? it.date : today();
     form.elements.categorie.value = it ? it.categorie : 'annonces';
-    form.elements.resume.value = it ? it.resume : '';
     form.elements.contenu.value = it ? it.contenu : '';
     form.elements.image.value = it ? it.image : '';
     form.elements.une.checked = it ? !!it.une : false;
     form.elements.publie.checked = it ? !!it.publie : true;
-    setCount();
-    listView.hidden = true; editView.hidden = false;
-    window.scrollTo(0, 0);
+    imgJob++; imgDone('La photo est réduite automatiquement avant l\'envoi.');
+    preview(cleanImg(form.elements.image.value));
+    editView.hidden = false; editView.scrollTop = 0; document.body.classList.add('ad-lock');
     form.elements.titre.focus();
   }
-  form.elements.resume.addEventListener('input', setCount);
   form.addEventListener('input', function (e) { var b = e.target.closest('.fld'); if (b) b.classList.remove('bad'); });
   $('adNew').addEventListener('click', function () { openEditor(null); });
   $('adCancel').addEventListener('click', backToList);
@@ -264,17 +305,18 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (sending) return;
     formErr.classList.remove('show');
     form.querySelectorAll('.bad').forEach(function (n) { n.classList.remove('bad'); });
     var f = form.elements;
     var it = {
       id: editing ? editing.id : '',
       titre: f.titre.value.trim(), date: f.date.value, categorie: f.categorie.value,
-      resume: f.resume.value.trim(), contenu: f.contenu.value.trim(), image: f.image.value.trim(),
+      contenu: f.contenu.value.trim(), image: f.image.value.trim(),
       une: f.une.checked, publie: f.publie.checked
     };
     var ok = true;
-    ['titre', 'date', 'resume', 'contenu'].forEach(function (k) { if (!it[k]) { mark(k, 'Ce champ est obligatoire.'); ok = false; } });
+    ['titre', 'date', 'contenu'].forEach(function (k) { if (!it[k]) { mark(k, 'Ce champ est obligatoire.'); ok = false; } });
     if (it.image && !/^https:\/\/\S+$/i.test(it.image)) { mark('image', 'Le lien doit commencer par https://'); ok = false; }
     if (!ok) { var first = form.querySelector('.bad input, .bad textarea'); if (first) first.focus(); return; }
 
@@ -323,7 +365,7 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   function showTab(name) {
     tabBtns.forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === name); });
     Object.keys(VIEWS).forEach(function (k) { $(VIEWS[k]).hidden = k !== name; });
-    editView.hidden = true;
+    editView.hidden = true; document.body.classList.remove('ad-lock');
     window.scrollTo(0, 0);
     if (name === 'news') loadList();
     else if (name === 'gal') loadGal();
@@ -398,7 +440,8 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
       var bx = el('button', 'ad-btn danger', 'Supprimer'); bx.type = 'button';
       bx.addEventListener('click', function () {
         var ins = kind === 'ins';
-        if (!window.confirm(ins ? 'Supprimer définitivement cette inscription ?\n\n' + it.nom + ' ' + it.prenom : 'Supprimer définitivement ce message ?\n\nDe : ' + it.nom)) return;
+        ask(ins ? 'Supprimer cette inscription ?' : 'Supprimer ce message ?', 'De : ' + it.nom + (ins ? ' ' + it.prenom : '') + '. Cette action est définitive.', 'Supprimer').then(function (yes) {
+          if (!yes) return;
         bx.disabled = true;
         api(ins ? 'inscr_delete' : 'msg_delete', { row: it.row, date: it.date, nom: it.nom, prenom: it.prenom, contact: it.contact, message: it.message }).then(function (j) {
           if (j.error === 'unknown') { say('Mets à jour le script (nouvelle version).', true); bx.disabled = false; return; }
@@ -407,11 +450,40 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
           else say(ins ? 'Inscription supprimée.' : 'Message supprimé.');
           loadRecs(kind);   /* les numéros de ligne ont changé : on recharge */
         }).catch(function (e) { if (!e || e.message !== 'auth') { say('Suppression impossible. Réessaie.', true); bx.disabled = false; } });
+        });
       });
       act.appendChild(bx);
     }
     c.appendChild(act);
     return c;
+  }
+  var openMsg = {};
+  function msgCard(it) {
+    var done = it.statut === 'Traité', key = it.date + '|' + it.contact;
+    var c = recCard('msg', it);
+    var d = el('details', 'ad-msg' + (done ? ' done' : ''));
+    d.open = !!openMsg[key];
+    d.addEventListener('toggle', function () { openMsg[key] = d.open; });
+    var sm = el('summary');
+    sm.appendChild(el('span', 'ad-av', (it.nom || '?').charAt(0).toUpperCase()));
+    var mid = el('span', 'ad-mid');
+    mid.appendChild(el('b', null, it.nom));
+    mid.appendChild(el('span', 'ad-sub', (it.sujet ? it.sujet + ' - ' : '') + (it.message || '')));
+    sm.appendChild(mid);
+    var end = el('span', 'ad-end');
+    end.appendChild(el('small', null, String(it.date).slice(0, 10).split('-').reverse().join('/')));
+    if (!done) end.appendChild(el('i', 'ad-dot'));
+    sm.appendChild(end);
+    d.appendChild(sm);
+    var bd = el('div', 'ad-msg-b');
+    if (it.message) bd.appendChild(el('p', 'ad-bubble', it.message));
+    var info = el('div', 'ad-meta');
+    info.appendChild(el('span', null, it.contact));
+    info.appendChild(el('span', null, 'Reçu le ' + it.date));
+    bd.appendChild(info);
+    bd.appendChild(c.querySelector('.ad-actions'));
+    d.appendChild(bd);
+    return d;
   }
   function setN(kind) {
     var R = REC[kind], n = R.items.filter(function (x) { return x.statut !== 'Traité'; }).length, b = $(R.n);
@@ -423,7 +495,7 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
     var list = R.items.filter(function (x) { return R.f === 'all' || (x.statut || 'Nouveau') === R.f; });
     st.hidden = list.length > 0;
     if (!list.length) st.textContent = R.items.length ? 'Aucun élément dans ce filtre.' : (kind === 'ins' ? 'Aucune inscription reçue pour le moment.' : 'Aucun message reçu pour le moment.');
-    list.forEach(function (it) { box.appendChild(recCard(kind, it)); });
+    list.forEach(function (it) { box.appendChild(kind === 'msg' ? msgCard(it) : recCard(kind, it)); });
   }
   function loadRecs(kind, silent) {
     var R = REC[kind];
@@ -455,7 +527,6 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
         $('adUsrPwTxt').textContent = title + ' - identifiant : ' + j.user + '. Mot de passe provisoire :';
         $('adUsrPwVal').textContent = j.password;
         $('adUsrPw').hidden = false;
-        $('adUsrPw').scrollIntoView({ block: 'center' });
       } else say(title + '.');
       loadUsers(); return true;
     }).catch(function (e) { if (!e || e.message !== 'auth') say('Action impossible. Réessaie.', true); return false; });
@@ -466,21 +537,26 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   }
   function renderUsers(list) {
     var box = $('adUsrList'); box.textContent = '';
-    $('adUsrState').hidden = list.length > 0;
-    $('adUsrState').textContent = 'Aucun compte pour le moment.';
+    $('adUsrState').hidden = true;
+    var me = el('article', 'ad-row ad-acc');
+    me.appendChild(el('div', 'ad-thumb', 'A'));
+    var mi = el('div', 'ad-info'); mi.appendChild(el('h3', null, 'Administrateur'));
+    var mm = el('div', 'ad-meta'); mm.appendChild(badge('Admin', 'ok')); mm.appendChild(el('span', null, 'Identifiant : admin'));
+    mi.appendChild(mm); me.appendChild(mi); box.appendChild(me);
     list.forEach(function (u) {
-      var c = el('article', 'ad-rec');
-      var h = el('div', 'ad-rec-h');
-      h.appendChild(el('h3', null, u.name));
-      h.appendChild(badge('Éditeur', 'gold'));
-      c.appendChild(h);
-      c.appendChild(el('div', 'ad-meta', 'Identifiant : ' + u.user));
+      var c = el('article', 'ad-row ad-acc');
+      c.appendChild(el('div', 'ad-thumb', (u.name || '?').charAt(0).toUpperCase()));
+      var info = el('div', 'ad-info'); info.appendChild(el('h3', null, u.name));
+      var m = el('div', 'ad-meta');
+      m.appendChild(badge('Éditeur', 'gold')); m.appendChild(el('span', null, 'Identifiant : ' + u.user));
+      if (u.temp) m.appendChild(badge('Mot de passe provisoire non changé', 'off'));
+      info.appendChild(m); c.appendChild(info);
       var act = el('div', 'ad-actions left');
       userBtn(act, 'Réinitialiser le mot de passe', '', function () {
-        if (window.confirm('Réinitialiser le mot de passe de ' + u.user + ' ?')) userCall('user_reset', { user: u.user }, 'Mot de passe réinitialisé');
+        ask('Réinitialiser le mot de passe ?', 'Un nouveau mot de passe provisoire sera créé pour ' + u.name + '.', 'Réinitialiser').then(function (y) { if (y) userCall('user_reset', { user: u.user }, 'Mot de passe réinitialisé'); });
       });
       userBtn(act, 'Retirer', 'danger', function () {
-        if (window.confirm('Retirer le compte ' + u.user + ' ? Ce qui a été publié reste sur le site.')) userCall('user_delete', { user: u.user }, 'Compte retiré');
+        ask('Retirer ce compte ?', u.name + ' ne pourra plus se connecter. Ce qui a été publié reste sur le site.', 'Retirer').then(function (y) { if (y) userCall('user_delete', { user: u.user }, 'Compte retiré'); });
       });
       c.appendChild(act); box.appendChild(c);
     });
@@ -495,7 +571,15 @@ var ALH_ADMIN_ENDPOINT = "https://script.google.com/macros/s/AKfycbyvtG1OFTSaOj5
   $('adUsrForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = e.target;
-    userCall('user_add', { name: f.elements.name.value, user: f.elements.user.value }, 'Compte créé').then(function (ok) { if (ok) f.reset(); });
+    userCall('user_add', { name: f.elements.name.value, user: f.elements.user.value }, 'Compte créé').then(function (ok) { if (ok) { f.reset(); $('adAccOv').hidden = true; } });
+  });
+  var idTouched = false;
+  $('adUsrNew').addEventListener('click', function () { $('adUsrForm').reset(); idTouched = false; $('adAccOv').hidden = false; $('u_name').focus(); });
+  $('adAccX').addEventListener('click', function () { $('adAccOv').hidden = true; });
+  $('adPwOk').addEventListener('click', function () { $('adUsrPw').hidden = true; $('adUsrPwVal').textContent = ''; });
+  $('u_user').addEventListener('input', function () { idTouched = true; });
+  $('u_name').addEventListener('input', function () {
+    if (!idTouched) $('u_user').value = fold(this.value).split(/\s+/)[0].replace(/[^a-z0-9._-]/g, '').slice(0, 20);
   });
   $('adUsrCopy').addEventListener('click', function () {
     navigator.clipboard.writeText($('adUsrPwVal').textContent).then(function () { say('Copié.'); }, function () { say('Copie impossible.', true); });

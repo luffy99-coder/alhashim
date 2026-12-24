@@ -231,6 +231,7 @@ function setAdminPassword() {
   var salt = Utilities.getUuid();
   p.setProperty('ADMIN_SALT', salt);
   p.setProperty('ADMIN_HASH', hash_(salt, pw));
+  p.deleteProperty('ADMIN_V');
   p.setProperty('TOKEN_SECRET', Utilities.getUuid() + Utilities.getUuid());  /* déconnecte les sessions en cours */
   CacheService.getScriptCache().remove('f_admin');
   Logger.log('Mot de passe admin enregistré. Efface-le maintenant de NEW_ADMIN_PASSWORD.');
@@ -243,15 +244,18 @@ function handleAdmin_(d) {
   if (!ses) return json_({ ok: false, error: 'auth' });
   /* Suppressions et gestion des comptes : administrateur principal uniquement */
   if ((/_delete$/.test(action) || /^user_/.test(action)) && !ses.admin) return json_({ ok: false, error: 'forbidden' });
+  if (action === 'pw_change') return json_(changePw_(ses, d));
+  if (ses.temp) return json_({ ok: false, error: 'temp' });   /* mot de passe provisoire : à changer d'abord */
   if (action === 'user_list') return json_({ ok: true, items: listUsers_() });
   if (action === 'user_add') return json_(userAdd_(d));
-  if (action === 'user_toggle' || action === 'user_pass' || action === 'user_delete') return json_(userEdit_(action, d));
+  if (action === 'user_reset' || action === 'user_delete') return json_(userEdit_(action, d));
 
+  if (action === 'img_upload') return json_(imgUpload_(d));
   if (action === 'news_list') {
     return json_({ ok: true, items: readNews_().map(adminItem_) });
   }
   if (action === 'news_save') {
-    var res = saveNews_(d.item || {});
+    var res = saveNews_(d.item || {}, ses.admin ? 'Administrateur' : users_()[ses.user].name);
     return json_(res);
   }
   if (action === 'news_delete') {
@@ -289,34 +293,53 @@ function has_(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 function userId_(v) { return String(v || '').trim().toLowerCase(); }
 function listUsers_() {
   var u = users_();
-  return Object.keys(u).sort().map(function (k) { return { user: k, name: u[k].name, active: u[k].active }; });
+  return Object.keys(u).sort().map(function (k) { return { user: k, name: u[k].name, active: u[k].active, temp: u[k].temp === true }; });
+}
+/* Mot de passe provisoire lisible (sans 0/O, 1/l) */
+function tempPw_() {
+  var a = 'abcdefghjkmnpqrstuvwxyz23456789', h = Utilities.getUuid().replace(/-/g, ''), s = '';
+  for (var i = 0; i < 12; i++) s += a.charAt(parseInt(h.substr(i * 2, 2), 16) % a.length);
+  return s;
+}
+function setPw_(o, pw, temp) {
+  o.salt = Utilities.getUuid();
+  o.hash = hash_(o.salt, pw);
+  o.temp = temp;
+  o.v = Utilities.getUuid().slice(0, 8);   /* déconnecte les anciennes sessions de ce compte */
 }
 function userAdd_(d) {
-  var id = userId_(d.user), pw = String(d.password || ''), u = users_();
+  var id = userId_(d.user), u = users_();
   if (!USER_RE.test(id) || id === 'admin') return { ok: false, error: 'user' };
   if (has_(u, id)) return { ok: false, error: 'exists' };
-  if (pw.length < 10) return { ok: false, error: 'short' };
   if (Object.keys(u).length >= MAX_USERS) return { ok: false, error: 'full' };
-  var salt = Utilities.getUuid();
-  u[id] = { name: clean_(d.name, 60) || id, salt: salt, hash: hash_(salt, pw), active: true, v: Utilities.getUuid().slice(0, 8) };
+  var pw = tempPw_();
+  u[id] = { name: clean_(d.name, 60) || id, active: true };
+  setPw_(u[id], pw, true);
   saveUsers_(u);
-  return { ok: true };
+  return { ok: true, user: id, password: pw };
 }
 function userEdit_(action, d) {
   var id = userId_(d.user), u = users_();
   if (!has_(u, id)) return { ok: false, error: 'notfound' };
-  if (action === 'user_delete') delete u[id];
-  if (action === 'user_toggle') u[id].active = d.active === true;
-  if (action === 'user_pass') {
-    var pw = String(d.password || '');
-    if (pw.length < 10) return { ok: false, error: 'short' };
-    u[id].salt = Utilities.getUuid();
-    u[id].hash = hash_(u[id].salt, pw);
-    u[id].v = Utilities.getUuid().slice(0, 8);   /* déconnecte ce compte */
-    CacheService.getScriptCache().remove('f_' + id);
-  }
+  if (action === 'user_delete') { delete u[id]; saveUsers_(u); return { ok: true }; }
+  var pw = tempPw_();
+  setPw_(u[id], pw, true);
+  u[id].active = true;
   saveUsers_(u);
-  return { ok: true };
+  CacheService.getScriptCache().remove('f_' + id);
+  return { ok: true, user: id, password: pw };
+}
+function changePw_(ses, d) {
+  var old = String(d.old || ''), neu = String(d.neu || '');
+  if (neu.length < 10) return { ok: false, error: 'short' };
+  if (neu === old) return { ok: false, error: 'same' };
+  var p = PropertiesService.getScriptProperties(), u = users_();
+  var o = ses.admin ? { salt: p.getProperty('ADMIN_SALT'), hash: p.getProperty('ADMIN_HASH') } : u[ses.user];
+  if (!same_(hash_(o.salt, old), o.hash)) return { ok: false, error: 'badpass' };
+  setPw_(o, neu, false);
+  if (ses.admin) p.setProperties({ ADMIN_SALT: o.salt, ADMIN_HASH: o.hash, ADMIN_V: o.v });
+  else saveUsers_(u);
+  return { ok: true, token: makeToken_(ses.user, o.v) };
 }
 
 function login_(d) {
@@ -326,17 +349,17 @@ function login_(d) {
   var fails = parseInt(cache.get('f_' + id) || '0', 10);
   if (fails >= 5) return json_({ ok: false, error: 'locked' });   /* 5 échecs = blocage 15 minutes pour ce compte */
   var p = PropertiesService.getScriptProperties();
-  var salt, stored, version = '0';
+  var salt, stored, temp = false, version = p.getProperty('ADMIN_V') || '0';
   if (id === 'admin') {
     salt = p.getProperty('ADMIN_SALT'); stored = p.getProperty('ADMIN_HASH');
     if (!salt || !stored) return json_({ ok: false, error: 'nosetup' });
   } else {
     var u = users_();
-    if (has_(u, id) && u[id].active) { salt = u[id].salt; stored = u[id].hash; version = u[id].v; }
+    if (has_(u, id) && u[id].active) { salt = u[id].salt; stored = u[id].hash; version = u[id].v; temp = u[id].temp === true; }
   }
   if (stored && same_(hash_(salt, String(d.password || '')), stored)) {
     cache.remove('f_' + id);
-    return json_({ ok: true, token: makeToken_(id, version), admin: id === 'admin' });
+    return json_({ ok: true, token: makeToken_(id, version), admin: id === 'admin', temp: temp });
   }
   cache.put('f_' + id, String(fails + 1), 900);
   Utilities.sleep(800);
@@ -371,10 +394,10 @@ function checkToken_(t) {
   if (!PropertiesService.getScriptProperties().getProperty('TOKEN_SECRET')) return null;
   if (!same_(sign_(p.slice(0, 3).join('~')), p[3])) return null;
   var id = Utilities.newBlob(Utilities.base64DecodeWebSafe(p[1])).getDataAsString();
-  if (id === 'admin') return { user: id, admin: true };
+  if (id === 'admin') return p[2] === (PropertiesService.getScriptProperties().getProperty('ADMIN_V') || '0') ? { user: id, admin: true } : null;
   var u = users_();
   if (!has_(u, id) || !u[id].active || u[id].v !== p[2]) return null;
-  return { user: id, admin: false };
+  return { user: id, admin: false, temp: u[id].temp === true };
 }
 
 function newsSheet_() {
@@ -395,7 +418,7 @@ function readNews_() {
     if (!r[0]) continue;
     out.push({
       id: cell_(r[0]), date: cell_(r[1]), categorie: cell_(r[2]), titre: cell_(r[3]), resume: cell_(r[4]),
-      contenu: cell_(r[5]), image: cell_(r[6]),
+      contenu: cell_(r[5]), image: cell_(r[6]), modifie: cell_(r[9]),
       une: /^(oui|yes|1|true)$/i.test(cell_(r[7])), publie: !/^(non|no|0|false)$/i.test(cell_(r[8]))
     });
   }
@@ -403,19 +426,22 @@ function readNews_() {
 }
 function adminItem_(n) { return n; }
 
-function saveNews_(it) {
+function saveNews_(it, auteur) {
   var n = {
     id: clean_(it.id, 30),
     date: String(it.date || '').trim(),
     categorie: String(it.categorie || '').trim(),
     titre: clean_(it.titre, 120),
-    resume: clean_(it.resume, 300),
+    resume: '',
     contenu: clean_(it.contenu, 4000),
     image: String(it.image || '').trim().slice(0, 500),
     une: it.une === true,
     publie: it.publie !== false
   };
-  if (!n.titre || !n.resume || !n.contenu) return { ok: false, error: 'missing' };
+  /* Le résumé des cartes du site est tiré du texte */
+  var txt = plain_(n.contenu).replace(/\s+/g, ' ');
+  n.resume = clean_(txt.length > 180 ? txt.slice(0, 180).replace(/\s+\S*$/, '') + '...' : txt, 300);
+  if (!n.titre || !n.contenu) return { ok: false, error: 'missing' };
   if (NEWS_CATS.indexOf(n.categorie) < 0) return { ok: false, error: 'categorie' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(n.date) || isNaN(new Date(n.date + 'T12:00:00').getTime())) return { ok: false, error: 'date' };
   if (n.image && !/^https:\/\/[^\s"'<>]+$/.test(n.image)) return { ok: false, error: 'image' };
@@ -432,6 +458,8 @@ function saveNews_(it) {
     row = last + 1;
   }
   sh.getRange(row, 1, 1, 9).setValues([[n.id, n.date, n.categorie, n.titre, n.resume, n.contenu, n.image, n.une ? 'oui' : '', n.publie ? 'oui' : 'non']]);
+  sh.getRange(1, 10).setValue('modifie_par');
+  sh.getRange(row, 10).setValue(clean_(auteur, 60));
 
   /* Une seule actualité à la une */
   if (n.une) {
@@ -538,6 +566,18 @@ function galAdd_(d) {
   sh.appendRow([id, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss'), file.getId(), clean_(d.name, 80)]);
   return { ok: true, id: id };
 }
+/* Photo d'une actualité : enregistrée sur Drive, renvoie son lien */
+function imgUpload_(d) {
+  var data = String(d.data || '');
+  if (!data || data.length > 4000000) return { ok: false, error: 'size' };
+  var bytes;
+  try { bytes = Utilities.base64Decode(data); } catch (e) { return { ok: false, error: 'format' }; }
+  if (bytes.length < 4 || (bytes[0] & 255) !== 255 || (bytes[1] & 255) !== 216) return { ok: false, error: 'format' };
+  var file = galFolder_().createFile(Utilities.newBlob(bytes, 'image/jpeg', 'actu-' + Date.now().toString(36) + '.jpg'));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return { ok: true, url: 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1200' };
+}
+
 function galDelete_(d) {
   var id = clean_(d.id, 40), sh = galSheet_();
   var vals = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 3).getValues();

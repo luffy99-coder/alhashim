@@ -20,9 +20,12 @@
 
 <header class="ad-top">
   <div class="ad-in">
-    <a class="ad-brand" href="index.html" title="Voir le site"><img src="logo.jpg" alt="" width="34" height="34"><span>AL HASHIM <small>Administration</small></span></a>
-    <button type="button" class="ad-btn light" id="adAccount" hidden>Mon compte</button>
-    <button type="button" class="ad-btn light" id="adLogout" hidden>Se déconnecter</button>
+    <span class="ad-brand"><img src="logo.jpg" alt="" width="34" height="34"><span>AL HASHIM <small>Administration</small></span></span>
+    <div class="ad-topbtns">
+      <a class="ad-btn light" href="index.html" target="_blank" rel="noopener">Voir le site</a>
+      <button type="button" class="ad-btn light" id="adAccount" hidden>Mon compte</button>
+      <button type="button" class="ad-btn light" id="adLogout" hidden>Déconnexion</button>
+    </div>
   </div>
 </header>
 
@@ -36,7 +39,7 @@
     <p class="ad-muted">Espace réservé à l'équipe du centre.</p>
     <form id="adLoginForm" novalidate>
       <div class="fld"><label for="adUser">Identifiant</label><input id="adUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20"></div>
-      <div class="fld"><label for="adPass">Mot de passe</label><input id="adPass" type="password" autocomplete="current-password" required></div>
+      <div class="fld"><label for="adPass">Mot de passe</label><div class="ad-pw"><input id="adPass" type="password" autocomplete="current-password" required><button type="button" id="adEye">Voir</button></div></div>
       <div class="ins-err" id="adLoginErr" role="alert"></div>
       <button type="submit" class="btn btn-royal" id="adLoginBtn">Se connecter</button>
     </form>
@@ -71,14 +74,15 @@
         <h2>Actualités</h2>
         <button type="button" class="btn btn-royal" id="adNew">+ Nouvelle actualité</button>
       </div>
+      <input type="search" class="ad-search" id="adSearch" placeholder="Rechercher une actualité" aria-label="Rechercher">
       <p class="ad-muted" id="adState">Chargement...</p>
       <div class="ad-list" id="adList"></div>
     </div>
 
-    <div id="adEditView" hidden>
+    <div id="adEditView" class="ad-ov" hidden><div class="ad-modal">
       <div class="ad-bar">
         <h2 id="adEditTitle">Nouvelle actualité</h2>
-        <button type="button" class="ad-btn" id="adCancel">Retour à la liste</button>
+        <button type="button" class="ad-btn" id="adCancel">Fermer</button>
       </div>
       <form class="ad-card" id="adForm" novalidate>
         <div class="fgrid">
@@ -86,9 +90,13 @@
           <div class="fld"><label for="f_date">Date <span class="req">*</span></label><input id="f_date" name="date" type="date" required><span class="err"></span></div>
           <div class="fld"><label for="f_cat">Catégorie <span class="req">*</span></label>
             <select id="f_cat" name="categorie" required><option value="annonces">Annonces</option><option value="evenements">Événements</option><option value="vie">Vie du centre</option></select><span class="err"></span></div>
-          <div class="fld full"><label for="f_resume">Résumé court <span class="req">*</span> <span class="opt" id="cntResume">0/300</span></label><textarea id="f_resume" name="resume" maxlength="300" rows="3" required></textarea><span class="err"></span></div>
           <div class="fld full"><label for="f_contenu">Texte complet <span class="req">*</span> <span class="opt">(un retour à la ligne = un nouveau paragraphe)</span></label><textarea id="f_contenu" name="contenu" maxlength="4000" rows="9" required></textarea><span class="err"></span></div>
-          <div class="fld full"><label for="f_image">Lien de la photo <span class="opt">(facultatif, lien https ou lien de partage Google Drive)</span></label><input id="f_image" name="image" type="url" maxlength="500" placeholder="https://"><span class="err"></span></div>
+          <div class="fld full"><label>Photo <span class="opt">(facultatif)</span></label>
+            <div class="ad-photo"><div class="ad-pv" id="adPv">Aucune photo</div>
+              <div class="ad-photo-b"><label class="ad-btn" for="adImgFile">Choisir une photo</label><button type="button" class="ad-btn" id="adImgRm" hidden>Retirer la photo</button></div></div>
+            <input type="file" id="adImgFile" accept="image/*" hidden><span class="ad-muted" id="adImgSt">La photo est réduite automatiquement avant l'envoi.</span></div>
+          <details class="fld full ad-adv"><summary>Options avancées</summary>
+            <label for="f_image">Lien de la photo</label><input id="f_image" name="image" type="url" maxlength="500" placeholder="https://"><span class="err"></span></details>
         </div>
         <div class="ad-checks">
           <label class="ad-check"><input type="checkbox" name="une"> Mettre à la une</label>
@@ -100,7 +108,7 @@
           <button type="button" class="ad-btn" id="adCancel2">Annuler</button>
         </div>
       </form>
-    </div>
+    </div></div>
     <div id="adGalView" hidden>
       <div class="ad-bar">
         <h2>Galerie</h2>
@@ -125,25 +133,32 @@
       <div class="ad-list" id="adMsgList"></div>
     </div>
     <div id="adUsrView" hidden>
-      <div class="ad-bar"><h2>Comptes</h2></div>
-      <form class="ad-card" id="adUsrForm" novalidate>
-        <div class="fgrid">
-          <div class="fld"><label for="u_name">Nom de la personne</label><input id="u_name" name="name" maxlength="60"></div>
-          <div class="fld"><label for="u_user">Identifiant</label><input id="u_user" name="user" maxlength="20" autocapitalize="none" autocomplete="off"></div>
-        </div>
-        <div class="ad-form-actions"><button type="submit" class="btn btn-royal">Créer le compte</button></div>
-      </form>
-      <div class="ad-card" id="adUsrPw" hidden>
-        <p id="adUsrPwTxt"></p>
-        <p><b id="adUsrPwVal" style="font-size:1.4rem;letter-spacing:.08em"></b></p>
-        <button type="button" class="ad-btn" id="adUsrCopy">Copier</button>
-        <p class="ad-muted">Note-le maintenant : il ne sera plus affiché. La personne choisira le sien à la première connexion.</p>
-      </div>
+      <div class="ad-bar"><h2>Comptes</h2><button type="button" class="btn btn-royal" id="adUsrNew">+ Nouveau compte</button></div>
+      <p class="ad-muted">Chaque personne a son accès. Les éditeurs ajoutent et modifient, mais ne suppriment pas.</p>
       <p class="ad-muted" id="adUsrState">Chargement...</p>
       <div class="ad-list" id="adUsrList"></div>
     </div>
   </section>
 </main>
+
+<div class="ad-ov" id="adAccOv" hidden><div class="ad-modal ad-card">
+  <h2>Nouveau compte</h2>
+  <form id="adUsrForm" novalidate>
+    <div class="fld"><label for="u_name">Nom de la personne</label><input id="u_name" name="name" maxlength="60"></div>
+    <div class="fld"><label for="u_user">Identifiant</label><input id="u_user" name="user" maxlength="20" autocapitalize="none" autocomplete="off"></div>
+    <div class="ad-form-actions"><button type="submit" class="btn btn-royal">Créer le compte</button><button type="button" class="ad-btn" id="adAccX">Annuler</button></div>
+  </form>
+</div></div>
+<div class="ad-ov" id="adUsrPw" hidden><div class="ad-modal ad-card">
+  <p id="adUsrPwTxt"></p>
+  <p class="ad-code" id="adUsrPwVal"></p>
+  <p class="ad-muted">Note-le maintenant : il ne sera plus affiché. La personne choisira le sien à la première connexion.</p>
+  <div class="ad-form-actions"><button type="button" class="btn btn-royal" id="adUsrCopy">Copier</button><button type="button" class="ad-btn" id="adPwOk">Fermer</button></div>
+</div></div>
+<div class="ad-ov top" id="adAsk" hidden><div class="ad-modal ad-card" role="alertdialog" aria-modal="true">
+  <h2 id="adAskT"></h2><p id="adAskP"></p>
+  <div class="ad-form-actions"><button type="button" class="ad-btn solid" id="adAskOk"></button><button type="button" class="ad-btn" id="adAskNo">Annuler</button></div>
+</div></div>
 
 <div class="ad-toast" id="adToast" role="status" aria-live="polite" hidden></div>
 
